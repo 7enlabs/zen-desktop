@@ -56,3 +56,11 @@ Legacy files kept for reference: `PLAN.md` (old), `RESEARCH.md`, `RELEASE-GATE-v
 - **Free-only.** Only `:free` / local models in development and testing. Never spend money.
 - **English** in repo (commits, docs, MRs); Vietnamese in reports/Notion.
 - Release gate: before tagging, run context7 → ocr → e2e → rea → bughunter; tag only when all clean.
+
+## Contributing
+
+Zen Desktop is MIT-licensed open source and welcomes community
+contributions. See [CONTRIBUTING.md](CONTRIBUTING.md) for how to fork,
+open a pull request, and sign off your commits (DCO, no CLA), and
+[CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) for the standards we hold each
+other to.
