@@ -26,8 +26,11 @@ use zen_core::{
     ToolRegistry,
 };
 
+use crate::budget::BudgetEnforcer;
 use crate::cli_spawn::{is_model_provider_failure, preflight, CliRunHandle, CliRunOutcome};
+use crate::convergence::ConvergenceMonitor;
 use crate::events::{DesktopEvent, DesktopEventSink, ToolCallInfo};
+use crate::scope::ScopeObserver;
 use crate::stream_json::CliExit;
 use crate::RunOptions;
 
@@ -157,6 +160,77 @@ impl EventSink for EmbedSink {
     }
 }
 
+/// Guard on the embedded event stream (step E): forwards each Desktop event
+/// to the real sink, then feeds the same budget / convergence / scope
+/// observers the subprocess path uses. On a violation it asks the run handle
+/// to stop with the same reason string, so both paths enforce one policy.
+pub struct GuardSink {
+    out: Arc<dyn DesktopEventSink>,
+    handle: Arc<CliRunHandle>,
+    budget: Option<Arc<BudgetEnforcer>>,
+    convergence: Option<Arc<ConvergenceMonitor>>,
+    scope: Option<std::sync::Mutex<ScopeObserver>>,
+}
+
+impl GuardSink {
+    pub fn new(
+        opts: &RunOptions,
+        out: Arc<dyn DesktopEventSink>,
+        handle: Arc<CliRunHandle>,
+    ) -> anyhow::Result<Self> {
+        Ok(Self {
+            budget: opts
+                .budget
+                .clone()
+                .map(|b| BudgetEnforcer::new(b, out.clone())),
+            convergence: match &opts.convergence {
+                Some(policy) => Some(ConvergenceMonitor::new(policy.clone(), out.clone())?),
+                None => None,
+            },
+            scope: opts.scope.clone().map(|d| {
+                std::sync::Mutex::new(ScopeObserver::new(opts.cwd.clone(), d, out.clone()))
+            }),
+            out,
+            handle,
+        })
+    }
+
+    fn check(&self, ev: &DesktopEvent) -> Option<String> {
+        if let Some(budget) = &self.budget {
+            if let Err(e) = budget.observe(ev) {
+                return Some(format!("budget: {e}"));
+            }
+        }
+        if let Some(monitor) = &self.convergence {
+            if let Some(reason) = monitor.observe(ev) {
+                return Some(reason);
+            }
+        }
+        if let Some(scope) = &self.scope {
+            let v = scope.lock().ok().and_then(|s| s.observe(ev));
+            if let Some(v) = v {
+                return Some(format!(
+                    "scope: {} '{}' is outside the declared scope ({})",
+                    v.tool, v.target, v.reason
+                ));
+            }
+        }
+        None
+    }
+}
+
+impl DesktopEventSink for GuardSink {
+    fn emit_desktop(&self, ev: DesktopEvent) {
+        self.out.emit_desktop(ev.clone());
+        if self.handle.stop_requested() {
+            return;
+        }
+        if let Some(reason) = self.check(&ev) {
+            self.handle.request_stop(&reason);
+        }
+    }
+}
+
 /// Interim permission policy (step E replaces it with the Desktop policy):
 /// read-only tools run; anything else runs only when the caller set
 /// `dangerous_allow_all`, otherwise it is denied (there is no prompter on
@@ -277,7 +351,29 @@ async fn run_attempt(
 ) -> CliRunOutcome {
     let started = Instant::now();
     let session_id = uuid::Uuid::new_v4().to_string();
-    let core_sink: Arc<dyn EventSink> = Arc::new(EmbedSink::new(sink.clone()));
+    let guard: Arc<dyn DesktopEventSink> = match GuardSink::new(opts, sink.clone(), handle.clone())
+    {
+        Ok(g) => Arc::new(g),
+        Err(e) => {
+            return CliRunOutcome {
+                exit: CliExit::Error,
+                exit_code: 1,
+                success: false,
+                result: format!("guard setup failed: {e}"),
+                num_turns: 0,
+                total_cost_usd: 0.0,
+                input_tokens: 0,
+                output_tokens: 0,
+                model: model.to_string(),
+                duration_ms: 0,
+                cli_session_id: session_id,
+                stop_reason: None,
+                timed_out: false,
+                stderr_tail: String::new(),
+            };
+        }
+    };
+    let core_sink: Arc<dyn EventSink> = Arc::new(EmbedSink::new(guard));
     let llm = factory(model, core_sink.clone());
 
     let config = AgentConfig {
@@ -326,7 +422,14 @@ async fn run_attempt(
                 handle.stop_reason().unwrap_or_else(|| "user stop".to_string()),
             ),
             _ = &mut deadline_sleep => Ended::Timeout,
-            r = &mut turn => Ended::Done(Box::new(r)),
+            r = &mut turn => {
+                // A guard (budget/convergence/scope) may have asked to stop
+                // during the same poll that finished the turn.
+                match handle.stop_reason() {
+                    Some(reason) if handle.stop_requested() => Ended::Stop(reason),
+                    _ => Ended::Done(Box::new(r)),
+                }
+            }
         }
     };
     let duration_ms = started.elapsed().as_millis() as u64;
@@ -579,6 +682,42 @@ mod tests {
             .unwrap_err();
         assert!(!err.to_string().is_empty());
         assert!(models.lock().unwrap().is_empty());
+    }
+
+    #[tokio::test]
+    async fn tool_call_budget_stops_embedded_run() {
+        let models = Arc::new(Mutex::new(vec![]));
+        let f = factory_for(
+            vec![vec![
+                tool_reply("t1", "Echo"),
+                tool_reply("t2", "Echo"),
+                tool_reply("t3", "Echo"),
+                text_reply("never"),
+            ]],
+            models,
+        );
+        let mut o = opts();
+        o.max_turns = 10;
+        o.budget = Some(crate::budget::TaskBudget {
+            max_input_tokens: u64::MAX,
+            max_output_tokens: u64::MAX,
+            max_tool_calls: 1,
+            max_duration_secs: u64::MAX,
+        });
+        let sink: Arc<dyn DesktopEventSink> = Arc::new(RecordingSink::new());
+        let handle = CliRunHandle::new();
+        let out = run_embedded_task_with(&o, "go", sink, &handle, &f, echo_registry)
+            .await
+            .unwrap();
+        assert!(!out.success, "{out:?}");
+        assert_eq!(out.exit, CliExit::Interrupted);
+        assert!(
+            out.stop_reason
+                .as_deref()
+                .unwrap_or("")
+                .starts_with("budget:"),
+            "{out:?}"
+        );
     }
 
     #[test]
