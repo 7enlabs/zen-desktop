@@ -36,3 +36,4 @@ zen_engine = { path = "../../engine" }
 [features]
 
 custom-protocol = ["tauri/custom-protocol"]
+embedded = ["zen_engine/embedded"]
