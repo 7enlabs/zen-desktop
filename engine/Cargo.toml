@@ -17,11 +17,12 @@ uuid = { version = "1", features = ["v4"] }
 # Embedded path (step 2 embed-seam): optional, pinned to zencore main 9ccf5e5.
 zen-core = { git = "ssh://git@github.com/7enlabs/zencore.git", rev = "9ccf5e5", optional = true }
 zen-agent = { git = "ssh://git@github.com/7enlabs/zencore.git", rev = "9ccf5e5", optional = true }
+async-trait = { version = "0.1", optional = true }
 zen-tools = { git = "ssh://git@github.com/7enlabs/zencore.git", rev = "9ccf5e5", optional = true }
 
 [features]
 default = []
-embedded = ["dep:zen-core", "dep:zen-agent", "dep:zen-tools"]
+embedded = ["dep:zen-core", "dep:zen-agent", "dep:zen-tools", "dep:async-trait"]
 
 [dev-dependencies]
 insta = { version = "1", features = ["json"] }

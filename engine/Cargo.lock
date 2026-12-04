@@ -3624,6 +3624,7 @@ name = "zen_engine"
 version = "0.3.0-dev"
 dependencies = [
  "anyhow",
+ "async-trait",
  "insta",
  "libc",
  "minisign-verify",
