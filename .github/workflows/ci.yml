@@ -35,7 +35,7 @@ jobs:
       - if: matrix.crate == 'engine' && runner.os == 'Linux'   # embedded feature: wayland-sys/xkbcommon need system dev libs
         shell: bash
         working-directory: .
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends pkg-config libwayland-dev libxkbcommon-dev libx11-dev libxcb1-dev libpipewire-0.3-dev libspa-0.2-dev clang libclang-dev
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends pkg-config libwayland-dev libxkbcommon-dev libx11-dev libxcb1-dev libpipewire-0.3-dev libspa-0.2-dev clang libclang-dev libegl-dev libgl-dev
       - run: rustup toolchain install stable --profile minimal --component rustfmt,clippy --no-self-update
       - run: rustup target add x86_64-pc-windows-msvc aarch64-apple-darwin
       - run: cargo fmt --check
@@ -70,7 +70,7 @@ jobs:
       - if: matrix.crate == 'engine' && runner.os == 'Linux'   # embedded feature: wayland-sys/xkbcommon need system dev libs
         shell: bash
         working-directory: .
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends pkg-config libwayland-dev libxkbcommon-dev libx11-dev libxcb1-dev libpipewire-0.3-dev libspa-0.2-dev clang libclang-dev
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends pkg-config libwayland-dev libxkbcommon-dev libx11-dev libxcb1-dev libpipewire-0.3-dev libspa-0.2-dev clang libclang-dev libegl-dev libgl-dev
       - run: rustup toolchain install stable --profile minimal --no-self-update
       - run: cargo build --release --locked
       - run: cargo test --release --locked   # rebuild: includes golden parity (tests/parity.rs)
