@@ -90,3 +90,5 @@ impl RunOptions {
         }
     }
 }
+#[cfg(feature = "embedded")]
+pub mod embed_run;
