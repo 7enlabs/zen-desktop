@@ -22,6 +22,16 @@ jobs:
     defaults: { run: { working-directory: '${{ matrix.crate }}' } }
     steps:
       - uses: actions/checkout@v5
+      - if: matrix.crate == 'engine'   # zencore private dep: read-only deploy key (secret ZENCORE_DEPLOY_KEY)
+        shell: bash
+        env:
+          ZENCORE_DEPLOY_KEY: ${{ secrets.ZENCORE_DEPLOY_KEY }}
+        run: |
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          printf '%s\n' "$ZENCORE_DEPLOY_KEY" > ~/.ssh/zencore_ci && chmod 600 ~/.ssh/zencore_ci
+          echo "GIT_SSH_COMMAND=ssh -i $HOME/.ssh/zencore_ci -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new" >> "$GITHUB_ENV"
+          echo "CARGO_NET_GIT_FETCH_WITH_CLI=true" >> "$GITHUB_ENV"
+          git config --global url."git@github.com:".insteadOf "https://github.com/"
       - run: rustup toolchain install stable --profile minimal --component rustfmt,clippy --no-self-update
       - run: rustup target add x86_64-pc-windows-msvc aarch64-apple-darwin
       - run: cargo fmt --check
@@ -41,6 +51,16 @@ jobs:
     defaults: { run: { working-directory: '${{ matrix.crate }}' } }
     steps:
       - uses: actions/checkout@v5
+      - if: matrix.crate == 'engine'   # zencore private dep: read-only deploy key (secret ZENCORE_DEPLOY_KEY)
+        shell: bash
+        env:
+          ZENCORE_DEPLOY_KEY: ${{ secrets.ZENCORE_DEPLOY_KEY }}
+        run: |
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          printf '%s\n' "$ZENCORE_DEPLOY_KEY" > ~/.ssh/zencore_ci && chmod 600 ~/.ssh/zencore_ci
+          echo "GIT_SSH_COMMAND=ssh -i $HOME/.ssh/zencore_ci -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new" >> "$GITHUB_ENV"
+          echo "CARGO_NET_GIT_FETCH_WITH_CLI=true" >> "$GITHUB_ENV"
+          git config --global url."git@github.com:".insteadOf "https://github.com/"
       - run: rustup toolchain install stable --profile minimal --no-self-update
       - run: cargo build --release --locked
       - run: cargo test --release --locked   # rebuild: includes golden parity (tests/parity.rs)
