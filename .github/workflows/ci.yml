@@ -36,6 +36,8 @@ jobs:
       - run: rustup target add x86_64-pc-windows-msvc aarch64-apple-darwin
       - run: cargo fmt --check
       - run: cargo clippy --locked --all-targets -- -D warnings
+      - if: matrix.crate == 'engine'   # embed-seam step 2 B: embedded feature
+        run: cargo clippy --locked --all-targets --features embedded -- -D warnings
       - if: matrix.crate != 'engine'   # ring (rustls) cannot cross-build to msvc/apple from linux; engine is built natively on all 3 OS in the test job
         run: cargo clippy --locked --all-targets --target x86_64-pc-windows-msvc -- -D warnings
       - if: matrix.crate != 'engine'   # ring (rustls) cannot cross-build to msvc/apple from linux; engine is built natively on all 3 OS in the test job
@@ -64,6 +66,8 @@ jobs:
       - run: rustup toolchain install stable --profile minimal --no-self-update
       - run: cargo build --release --locked
       - run: cargo test --release --locked   # rebuild: includes golden parity (tests/parity.rs)
+      - if: matrix.crate == 'engine'   # embed-seam step 2 B: embedded feature
+        run: cargo test --release --locked --features embedded
       - if: matrix.crate == 'rebuild'
         uses: actions/upload-artifact@v5
         with:
