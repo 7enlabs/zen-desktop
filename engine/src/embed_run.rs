@@ -18,7 +18,10 @@
 //! with tool results filled in, and maps to the same Interrupted /
 //! Terminated outcomes as the subprocess path. Dropping the future
 //! remains only as the last resort after the abort grace period,
-//! mirroring the subprocess SIGINT -> SIGKILL escalation.
+//! mirroring the subprocess SIGINT -> SIGKILL escalation. Step H
+//! wired the claims observer into the guard sink, so the embedded
+//! `SessionEnd` carries real verified/unverified/contradicted
+//! counts instead of zeros.
 //!
 //! The API key goes to `make_backend` only. It is never put in an event,
 //! in `RunOptions` logs, in env or in argv.
@@ -34,6 +37,7 @@ use zen_core::{
 };
 
 use crate::budget::BudgetEnforcer;
+use crate::claims::{ClaimObserver, ClaimRegistry};
 use crate::cli_spawn::{is_model_provider_failure, preflight, CliRunHandle, CliRunOutcome};
 use crate::convergence::ConvergenceMonitor;
 use crate::events::{DesktopEvent, DesktopEventSink, ToolCallInfo};
@@ -176,12 +180,16 @@ impl EventSink for EmbedSink {
 /// to the real sink, then feeds the same budget / convergence / scope
 /// observers the subprocess path uses. On a violation it asks the run handle
 /// to stop with the same reason string, so both paths enforce one policy.
+/// Step H adds the claims observer: claims in assistant text and tool
+/// evidence feed one registry per run, and the final `SessionEnd` carries
+/// its counts, exactly as the subprocess path fills them.
 pub struct GuardSink {
     out: Arc<dyn DesktopEventSink>,
     handle: Arc<CliRunHandle>,
     budget: Option<Arc<BudgetEnforcer>>,
     convergence: Option<Arc<ConvergenceMonitor>>,
     scope: Option<std::sync::Mutex<ScopeObserver>>,
+    claims: ClaimObserver,
 }
 
 impl GuardSink {
@@ -189,6 +197,7 @@ impl GuardSink {
         opts: &RunOptions,
         out: Arc<dyn DesktopEventSink>,
         handle: Arc<CliRunHandle>,
+        claims: Arc<ClaimRegistry>,
     ) -> anyhow::Result<Self> {
         Ok(Self {
             budget: opts
@@ -202,6 +211,7 @@ impl GuardSink {
             scope: opts.scope.clone().map(|d| {
                 std::sync::Mutex::new(ScopeObserver::new(opts.cwd.clone(), d, out.clone()))
             }),
+            claims: ClaimObserver::new(claims),
             out,
             handle,
         })
@@ -234,6 +244,10 @@ impl GuardSink {
 impl DesktopEventSink for GuardSink {
     fn emit_desktop(&self, ev: DesktopEvent) {
         self.out.emit_desktop(ev.clone());
+        // Claims observe every event, including one a guard stops on:
+        // the evidence in that event still counts toward the final
+        // SessionEnd, as on the subprocess path.
+        self.claims.observe(&ev);
         if self.handle.stop_requested() {
             return;
         }
@@ -314,11 +328,18 @@ pub async fn run_embedded_task_with(
 ) -> anyhow::Result<CliRunOutcome> {
     preflight(opts, prompt, &sink)?;
 
+    // One claim registry for the whole run, across fallback attempts:
+    // the subprocess path keeps one registry per run, and the final
+    // SessionEnd reports its counts (step H).
+    let claims = Arc::new(ClaimRegistry::new());
     let mut models = vec![opts.model.clone()];
     models.extend(opts.fallback_models.iter().cloned());
     let mut last: Option<CliRunOutcome> = None;
     for (i, model) in models.iter().enumerate() {
-        let outcome = run_attempt(opts, model, prompt, &sink, handle, factory, registry).await;
+        let outcome = run_attempt(
+            opts, model, prompt, &sink, handle, factory, registry, &claims,
+        )
+        .await;
         let failed_on_provider = !outcome.success && is_model_provider_failure(&outcome);
         last = Some(outcome);
         if handle.stop_requested() {
@@ -336,6 +357,7 @@ pub async fn run_embedded_task_with(
         });
     }
     let outcome = last.expect("at least one attempt");
+    let counts = claims.counts();
     sink.emit_desktop(DesktopEvent::SessionEnd {
         success: outcome.success,
         result: outcome.result.clone(),
@@ -345,9 +367,9 @@ pub async fn run_embedded_task_with(
         output_tokens: outcome.output_tokens,
         model: outcome.model.clone(),
         duration_ms: outcome.duration_ms,
-        claims_verified: 0,
-        claims_unverified: 0,
-        claims_contradicted: 0,
+        claims_verified: counts.verified,
+        claims_unverified: counts.unverified,
+        claims_contradicted: counts.contradicted,
     });
     Ok(outcome)
 }
@@ -360,31 +382,32 @@ async fn run_attempt(
     handle: &Arc<CliRunHandle>,
     factory: &BackendFactory<'_>,
     registry: fn() -> ToolRegistry,
+    claims: &Arc<ClaimRegistry>,
 ) -> CliRunOutcome {
     let started = Instant::now();
     let session_id = uuid::Uuid::new_v4().to_string();
-    let guard: Arc<dyn DesktopEventSink> = match GuardSink::new(opts, sink.clone(), handle.clone())
-    {
-        Ok(g) => Arc::new(g),
-        Err(e) => {
-            return CliRunOutcome {
-                exit: CliExit::Error,
-                exit_code: 1,
-                success: false,
-                result: format!("guard setup failed: {e}"),
-                num_turns: 0,
-                total_cost_usd: 0.0,
-                input_tokens: 0,
-                output_tokens: 0,
-                model: model.to_string(),
-                duration_ms: 0,
-                cli_session_id: session_id,
-                stop_reason: None,
-                timed_out: false,
-                stderr_tail: String::new(),
-            };
-        }
-    };
+    let guard: Arc<dyn DesktopEventSink> =
+        match GuardSink::new(opts, sink.clone(), handle.clone(), claims.clone()) {
+            Ok(g) => Arc::new(g),
+            Err(e) => {
+                return CliRunOutcome {
+                    exit: CliExit::Error,
+                    exit_code: 1,
+                    success: false,
+                    result: format!("guard setup failed: {e}"),
+                    num_turns: 0,
+                    total_cost_usd: 0.0,
+                    input_tokens: 0,
+                    output_tokens: 0,
+                    model: model.to_string(),
+                    duration_ms: 0,
+                    cli_session_id: session_id,
+                    stop_reason: None,
+                    timed_out: false,
+                    stderr_tail: String::new(),
+                };
+            }
+        };
     let core_sink: Arc<dyn EventSink> = Arc::new(EmbedSink::new(guard));
     let llm = factory(model, core_sink.clone());
 
@@ -949,5 +972,127 @@ mod tests {
             ["primary:free".to_string()],
             "fallback model must never be called after a stop"
         );
+    }
+
+    // Step H claims tests: the embedded SessionEnd carries the claim
+    // registry counts, with the same observer semantics as the
+    // subprocess path.
+
+    /// Fake Bash tool returning a fixed output; read-only so the
+    /// embedded permission policy lets it run.
+    struct FakeBash(&'static str);
+
+    #[async_trait]
+    impl Tool for FakeBash {
+        fn name(&self) -> &str {
+            "Bash"
+        }
+        fn description(&self) -> &str {
+            "fake bash"
+        }
+        fn parameters_schema(&self) -> Value {
+            serde_json::json!({"type":"object","properties":{}})
+        }
+        fn is_read_only(&self) -> bool {
+            true
+        }
+        async fn call(&self, _args: Value, _ctx: &ToolContext) -> ToolOutput {
+            ToolOutput::ok(self.0)
+        }
+    }
+
+    fn bash_registry_pass() -> ToolRegistry {
+        let mut r = ToolRegistry::new();
+        r.register(Arc::new(FakeBash("test result: ok. 12 passed; 0 failed")));
+        r
+    }
+
+    fn bash_registry_fail() -> ToolRegistry {
+        let mut r = ToolRegistry::new();
+        r.register(Arc::new(FakeBash(
+            "test result: FAILED. 10 passed; 2 failed",
+        )));
+        r
+    }
+
+    fn claim_then_bash_reply() -> anyhow::Result<ChatResponse> {
+        Ok(ChatResponse {
+            message: ChatMessage::assistant(
+                Some("All tests pass.".to_string()),
+                Some(vec![ToolCall {
+                    id: "t1".to_string(),
+                    call_type: "function".to_string(),
+                    function: FunctionCall {
+                        name: "Bash".to_string(),
+                        arguments: r#"{"command":"cargo test"}"#.to_string(),
+                    },
+                }]),
+            ),
+            usage: Usage::default(),
+            finish_reason: Some("tool_calls".to_string()),
+        })
+    }
+
+    fn session_end_counts(rec: &RecordingSink) -> (u64, u64, u64) {
+        rec.events()
+            .iter()
+            .find_map(|e| match &e.event {
+                DesktopEvent::SessionEnd {
+                    claims_verified,
+                    claims_unverified,
+                    claims_contradicted,
+                    ..
+                } => Some((*claims_verified, *claims_unverified, *claims_contradicted)),
+                _ => None,
+            })
+            .expect("SessionEnd present")
+    }
+
+    #[tokio::test]
+    async fn claims_verified_by_tool_evidence() {
+        let models = Arc::new(Mutex::new(vec![]));
+        let f = factory_for(
+            vec![vec![claim_then_bash_reply(), text_reply("Done.")]],
+            models,
+        );
+        let rec = Arc::new(RecordingSink::new());
+        let sink: Arc<dyn DesktopEventSink> = rec.clone();
+        let handle = CliRunHandle::new();
+        let out = run_embedded_task_with(&opts(), "test it", sink, &handle, &f, bash_registry_pass)
+            .await
+            .unwrap();
+        assert!(out.success, "{out:?}");
+        assert_eq!(session_end_counts(&rec), (1, 0, 0));
+    }
+
+    #[tokio::test]
+    async fn claims_contradicted_by_failing_tool_evidence() {
+        let models = Arc::new(Mutex::new(vec![]));
+        let f = factory_for(
+            vec![vec![claim_then_bash_reply(), text_reply("Done.")]],
+            models,
+        );
+        let rec = Arc::new(RecordingSink::new());
+        let sink: Arc<dyn DesktopEventSink> = rec.clone();
+        let handle = CliRunHandle::new();
+        let out = run_embedded_task_with(&opts(), "test it", sink, &handle, &f, bash_registry_fail)
+            .await
+            .unwrap();
+        assert!(out.success, "{out:?}");
+        assert_eq!(session_end_counts(&rec), (0, 0, 1));
+    }
+
+    #[tokio::test]
+    async fn claims_without_evidence_stay_unverified() {
+        let models = Arc::new(Mutex::new(vec![]));
+        let f = factory_for(vec![vec![text_reply("All tests pass.")]], models);
+        let rec = Arc::new(RecordingSink::new());
+        let sink: Arc<dyn DesktopEventSink> = rec.clone();
+        let handle = CliRunHandle::new();
+        let out = run_embedded_task_with(&opts(), "hi", sink, &handle, &f, echo_registry)
+            .await
+            .unwrap();
+        assert!(out.success, "{out:?}");
+        assert_eq!(session_end_counts(&rec), (0, 1, 0));
     }
 }
