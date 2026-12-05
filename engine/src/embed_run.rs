@@ -8,10 +8,17 @@
 //!
 //! Step C scope (this file): preflight checks shared with the subprocess
 //! path, the model/fallback loop kept Desktop-side, the agent build, the
-//! `AgentEvent` -> `DesktopEvent` translation (`EmbedSink`), the
-//! `CliRunOutcome` mapping, and a temporary stop/timeout via dropping the
-//! turn future. Budget/scope/convergence observers and the real permission
-//! policy come in step E; the harness in F; the stop limits in G.
+//! `AgentEvent` -> `DesktopEvent` translation (`EmbedSink`), and the
+//! `CliRunOutcome` mapping. Step E added the budget/scope/convergence
+//! observers (`GuardSink`) and the Desktop permission policy; step F
+//! pinned this path to the `DesktopEvent` contract
+//! (`tests/embed_harness.rs`); step G replaced the temporary
+//! drop-the-future stop with the core abort handle (embed-seam step 4):
+//! a stop or timeout aborts the turn, which ends as `error_aborted`
+//! with tool results filled in, and maps to the same Interrupted /
+//! Terminated outcomes as the subprocess path. Dropping the future
+//! remains only as the last resort after the abort grace period,
+//! mirroring the subprocess SIGINT -> SIGKILL escalation.
 //!
 //! The API key goes to `make_backend` only. It is never put in an event,
 //! in `RunOptions` logs, in env or in argv.
@@ -36,6 +43,11 @@ use crate::RunOptions;
 
 /// Total time the HTTP backend may spend retrying one model call.
 const MAX_TOTAL_WAIT_MS: u64 = 120_000;
+
+/// Grace period for an aborted turn to end on its own before the turn
+/// future is dropped. Mirrors the subprocess stop escalation grace
+/// (`cli_spawn::STOP_GRACE`, SIGINT -> SIGTERM -> SIGKILL).
+const ABORT_GRACE: Duration = Duration::from_secs(5);
 
 /// Translate one core event into zero or one Desktop events.
 ///
@@ -412,22 +424,73 @@ async fn run_attempt(
         Stop(String),
         Timeout,
     }
+    // Step G stop limits: stop and timeout go through the core abort
+    // handle. The aborted turn ends as `error_aborted` with a tool
+    // result filled in for every open tool call, so the transcript
+    // stays consistent; dropping the future is only the last resort
+    // after ABORT_GRACE, mirroring the subprocess SIGINT -> SIGKILL
+    // escalation.
+    let abort = agent.abort_handle();
     let ended = {
         let turn = agent.run_turn(prompt);
         tokio::pin!(turn);
         tokio::pin!(deadline_sleep);
-        tokio::select! {
-            biased;
-            _ = handle.notified() => Ended::Stop(
-                handle.stop_reason().unwrap_or_else(|| "user stop".to_string()),
-            ),
-            _ = &mut deadline_sleep => Ended::Timeout,
-            r = &mut turn => {
-                // A guard (budget/convergence/scope) may have asked to stop
-                // during the same poll that finished the turn.
-                match handle.stop_reason() {
-                    Some(reason) if handle.stop_requested() => Ended::Stop(reason),
-                    _ => Ended::Done(Box::new(r)),
+        enum First {
+            Done(Box<zen_core::RunResult>),
+            Stop,
+            Timeout,
+        }
+        // A stop that landed before the turn started (guard setup,
+        // agent build) ends the attempt without polling the turn at
+        // all: run_turn resets the abort signal at depth 0, so
+        // aborting an unstarted turn would be cleared and the turn
+        // would run on.
+        if handle.stop_requested() {
+            Ended::Stop(
+                handle
+                    .stop_reason()
+                    .unwrap_or_else(|| "user stop".to_string()),
+            )
+        } else {
+            let first = tokio::select! {
+                biased;
+                _ = handle.notified() => First::Stop,
+                _ = &mut deadline_sleep => First::Timeout,
+                r = &mut turn => First::Done(Box::new(r)),
+            };
+            match first {
+                First::Done(r) => {
+                    // A guard (budget/convergence/scope) may have asked to
+                    // stop during the same poll that finished the turn.
+                    if handle.stop_requested() {
+                        Ended::Stop(
+                            handle
+                                .stop_reason()
+                                .unwrap_or_else(|| "user stop".to_string()),
+                        )
+                    } else if r.subtype == "error_aborted" {
+                        Ended::Stop(
+                            handle
+                                .stop_reason()
+                                .unwrap_or_else(|| "user stop".to_string()),
+                        )
+                    } else {
+                        Ended::Done(r)
+                    }
+                }
+                First::Stop => {
+                    abort.abort();
+                    let _ = tokio::time::timeout(ABORT_GRACE, &mut turn).await;
+                    Ended::Stop(
+                        handle
+                            .stop_reason()
+                            .unwrap_or_else(|| "user stop".to_string()),
+                    )
+                }
+                First::Timeout => {
+                    abort.abort();
+                    let _ = tokio::time::timeout(ABORT_GRACE, &mut turn).await;
+                    Ended::Timeout
                 }
             }
         }
@@ -730,5 +793,161 @@ mod tests {
             translate_event(&ev),
             Some(DesktopEvent::SystemMessage { .. })
         ));
+    }
+
+    // Step G stop-limit tests: stop and timeout abort the turn through
+    // the core abort handle instead of dropping the future.
+
+    /// Read-only tool that runs far longer than the test allows.
+    struct SlowEcho;
+
+    #[async_trait]
+    impl Tool for SlowEcho {
+        fn name(&self) -> &str {
+            "SlowEcho"
+        }
+        fn description(&self) -> &str {
+            "sleep, then echo"
+        }
+        fn parameters_schema(&self) -> Value {
+            serde_json::json!({"type":"object","properties":{}})
+        }
+        fn is_read_only(&self) -> bool {
+            true
+        }
+        async fn call(&self, _args: Value, _ctx: &ToolContext) -> ToolOutput {
+            tokio::time::sleep(Duration::from_secs(30)).await;
+            ToolOutput::ok("slow echoed")
+        }
+    }
+
+    fn slow_registry() -> ToolRegistry {
+        let mut r = ToolRegistry::new();
+        r.register(Arc::new(SlowEcho));
+        r
+    }
+
+    /// Backend that waits `delay` before answering every call.
+    struct SlowScripted {
+        delay: Duration,
+        models: Arc<Mutex<Vec<String>>>,
+    }
+
+    #[async_trait]
+    impl LlmBackend for SlowScripted {
+        async fn chat(&self, req: ChatRequest) -> anyhow::Result<ChatResponse> {
+            self.models.lock().unwrap().push(req.model.clone());
+            tokio::time::sleep(self.delay).await;
+            text_reply("slow hello")
+        }
+    }
+
+    #[tokio::test]
+    async fn stop_during_slow_tool_aborts_promptly() {
+        let models = Arc::new(Mutex::new(vec![]));
+        let f = factory_for(
+            vec![vec![tool_reply("t1", "SlowEcho"), text_reply("never")]],
+            models,
+        );
+        let rec = Arc::new(RecordingSink::new());
+        let sink: Arc<dyn DesktopEventSink> = rec.clone();
+        let handle = CliRunHandle::new();
+        let stop_handle = handle.clone();
+        tokio::spawn(async move {
+            tokio::time::sleep(Duration::from_millis(300)).await;
+            stop_handle.request_stop("user stop");
+        });
+        let out = tokio::time::timeout(
+            Duration::from_secs(10),
+            run_embedded_task_with(&opts(), "go", sink, &handle, &f, slow_registry),
+        )
+        .await
+        .expect("aborted run must finish promptly")
+        .unwrap();
+        assert!(!out.success, "{out:?}");
+        assert_eq!(out.exit, CliExit::Interrupted);
+        assert_eq!(out.exit_code, 130);
+        assert_eq!(out.stop_reason.as_deref(), Some("user stop"));
+        assert!(out.duration_ms < 10_000, "{}", out.duration_ms);
+        // The aborted tool call still produces a tool result, so the
+        // transcript stays consistent.
+        assert!(
+            rec.events().iter().any(|e| matches!(
+                &e.event,
+                DesktopEvent::ToolResult { tool_use_id, is_error: true, .. }
+                    if tool_use_id == "t1"
+            )),
+            "aborted tool call must produce an error tool result: {:?}",
+            rec.events()
+        );
+    }
+
+    #[tokio::test]
+    async fn timeout_during_slow_llm_aborts() {
+        let models = Arc::new(Mutex::new(vec![]));
+        let slow_models = models.clone();
+        let f = move |_m: &str, _s: Arc<dyn EventSink>| -> Arc<dyn LlmBackend> {
+            Arc::new(SlowScripted {
+                delay: Duration::from_secs(30),
+                models: slow_models.clone(),
+            })
+        };
+        let mut o = opts();
+        o.budget = Some(crate::budget::TaskBudget {
+            max_input_tokens: u64::MAX,
+            max_output_tokens: u64::MAX,
+            max_tool_calls: u32::MAX,
+            max_duration_secs: 1,
+        });
+        let sink: Arc<dyn DesktopEventSink> = Arc::new(RecordingSink::new());
+        let handle = CliRunHandle::new();
+        let out = tokio::time::timeout(
+            Duration::from_secs(15),
+            run_embedded_task_with(&o, "hi", sink, &handle, &f, echo_registry),
+        )
+        .await
+        .expect("timed-out run must finish promptly")
+        .unwrap();
+        assert!(!out.success, "{out:?}");
+        assert_eq!(out.exit, CliExit::Terminated);
+        assert_eq!(out.exit_code, 143);
+        assert!(out.timed_out, "{out:?}");
+        assert_eq!(out.stop_reason.as_deref(), Some("timeout"));
+        assert!(out.duration_ms < 15_000, "{}", out.duration_ms);
+    }
+
+    #[tokio::test]
+    async fn stop_does_not_fall_back_to_next_model() {
+        let models = Arc::new(Mutex::new(vec![]));
+        let slow_models = models.clone();
+        let f = move |_m: &str, _s: Arc<dyn EventSink>| -> Arc<dyn LlmBackend> {
+            Arc::new(SlowScripted {
+                delay: Duration::from_secs(30),
+                models: slow_models.clone(),
+            })
+        };
+        let mut o = opts();
+        o.fallback_models = vec!["fb1:free".to_string()];
+        let sink: Arc<dyn DesktopEventSink> = Arc::new(RecordingSink::new());
+        let handle = CliRunHandle::new();
+        let stop_handle = handle.clone();
+        tokio::spawn(async move {
+            tokio::time::sleep(Duration::from_millis(300)).await;
+            stop_handle.request_stop("user stop");
+        });
+        let out = tokio::time::timeout(
+            Duration::from_secs(10),
+            run_embedded_task_with(&o, "hi", sink, &handle, &f, echo_registry),
+        )
+        .await
+        .expect("aborted run must finish promptly")
+        .unwrap();
+        assert_eq!(out.exit, CliExit::Interrupted, "{out:?}");
+        assert_eq!(out.model, "primary:free");
+        assert_eq!(
+            models.lock().unwrap().clone(),
+            ["primary:free".to_string()],
+            "fallback model must never be called after a stop"
+        );
     }
 }
