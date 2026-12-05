@@ -328,28 +328,30 @@ pub async fn run_embedded_task_with(
 ) -> anyhow::Result<CliRunOutcome> {
     preflight(opts, prompt, &sink)?;
 
-    // One claim registry for the whole run, across fallback attempts:
-    // the subprocess path keeps one registry per run, and the final
-    // SessionEnd reports its counts (step H).
-    let claims = Arc::new(ClaimRegistry::new());
+    // State shared by every attempt of this run. The claim registry
+    // is one per run, across fallback attempts: the subprocess path
+    // keeps one registry per run, and the final SessionEnd reports
+    // its counts (step H).
+    let shared = AttemptShared {
+        sink,
+        handle: handle.clone(),
+        claims: Arc::new(ClaimRegistry::new()),
+    };
     let mut models = vec![opts.model.clone()];
     models.extend(opts.fallback_models.iter().cloned());
     let mut last: Option<CliRunOutcome> = None;
     for (i, model) in models.iter().enumerate() {
-        let outcome = run_attempt(
-            opts, model, prompt, &sink, handle, factory, registry, &claims,
-        )
-        .await;
+        let outcome = run_attempt(opts, model, prompt, &shared, factory, registry).await;
         let failed_on_provider = !outcome.success && is_model_provider_failure(&outcome);
         last = Some(outcome);
-        if handle.stop_requested() {
+        if shared.handle.stop_requested() {
             break;
         }
         if !failed_on_provider || i + 1 == models.len() {
             break;
         }
         let next = &models[i + 1];
-        sink.emit_desktop(DesktopEvent::SystemMessage {
+        shared.sink.emit_desktop(DesktopEvent::SystemMessage {
             event: "cli_fallback_retry".to_string(),
             text: format!(
                 "model '{model}' failed on the provider; retrying with fallback model '{next}'"
@@ -357,8 +359,8 @@ pub async fn run_embedded_task_with(
         });
     }
     let outcome = last.expect("at least one attempt");
-    let counts = claims.counts();
-    sink.emit_desktop(DesktopEvent::SessionEnd {
+    let counts = shared.claims.counts();
+    shared.sink.emit_desktop(DesktopEvent::SessionEnd {
         success: outcome.success,
         result: outcome.result.clone(),
         num_turns: outcome.num_turns,
@@ -374,40 +376,50 @@ pub async fn run_embedded_task_with(
     Ok(outcome)
 }
 
+/// State shared by every attempt of one embedded run.
+struct AttemptShared {
+    sink: Arc<dyn DesktopEventSink>,
+    handle: Arc<CliRunHandle>,
+    claims: Arc<ClaimRegistry>,
+}
+
 async fn run_attempt(
     opts: &RunOptions,
     model: &str,
     prompt: &str,
-    sink: &Arc<dyn DesktopEventSink>,
-    handle: &Arc<CliRunHandle>,
+    shared: &AttemptShared,
     factory: &BackendFactory<'_>,
     registry: fn() -> ToolRegistry,
-    claims: &Arc<ClaimRegistry>,
 ) -> CliRunOutcome {
+    let handle = &shared.handle;
     let started = Instant::now();
     let session_id = uuid::Uuid::new_v4().to_string();
-    let guard: Arc<dyn DesktopEventSink> =
-        match GuardSink::new(opts, sink.clone(), handle.clone(), claims.clone()) {
-            Ok(g) => Arc::new(g),
-            Err(e) => {
-                return CliRunOutcome {
-                    exit: CliExit::Error,
-                    exit_code: 1,
-                    success: false,
-                    result: format!("guard setup failed: {e}"),
-                    num_turns: 0,
-                    total_cost_usd: 0.0,
-                    input_tokens: 0,
-                    output_tokens: 0,
-                    model: model.to_string(),
-                    duration_ms: 0,
-                    cli_session_id: session_id,
-                    stop_reason: None,
-                    timed_out: false,
-                    stderr_tail: String::new(),
-                };
-            }
-        };
+    let guard: Arc<dyn DesktopEventSink> = match GuardSink::new(
+        opts,
+        shared.sink.clone(),
+        shared.handle.clone(),
+        shared.claims.clone(),
+    ) {
+        Ok(g) => Arc::new(g),
+        Err(e) => {
+            return CliRunOutcome {
+                exit: CliExit::Error,
+                exit_code: 1,
+                success: false,
+                result: format!("guard setup failed: {e}"),
+                num_turns: 0,
+                total_cost_usd: 0.0,
+                input_tokens: 0,
+                output_tokens: 0,
+                model: model.to_string(),
+                duration_ms: 0,
+                cli_session_id: session_id,
+                stop_reason: None,
+                timed_out: false,
+                stderr_tail: String::new(),
+            };
+        }
+    };
     let core_sink: Arc<dyn EventSink> = Arc::new(EmbedSink::new(guard));
     let llm = factory(model, core_sink.clone());
 
