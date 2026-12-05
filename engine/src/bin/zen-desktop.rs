@@ -2,8 +2,9 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use zen_engine::cli_spawn::{run_cli_task, CliRunHandle};
+use zen_engine::cli_spawn::CliRunHandle;
 use zen_engine::events::RecordingSink;
+use zen_engine::run_task;
 use zen_engine::scope::ScopeDecl;
 use zen_engine::RunOptions;
 
@@ -89,7 +90,7 @@ async fn cmd_run(mut args: std::iter::Skip<std::env::Args>) -> anyhow::Result<()
 
     let sink = Arc::new(RecordingSink::new());
     let handle = CliRunHandle::new();
-    let outcome = run_cli_task(&opts, &task, sink.clone(), &handle).await?;
+    let outcome = run_task(&opts, &task, sink.clone(), &handle).await?;
 
     let dir = session_dir.unwrap_or_else(|| cwd.join(".zen").join("sessions"));
     std::fs::create_dir_all(&dir)?;
@@ -228,7 +229,7 @@ async fn cmd_eval(mut args: std::iter::Skip<std::env::Args>) -> anyhow::Result<(
         let opts = base_opts(&model, dir.clone(), max_turns);
         let sink = Arc::new(RecordingSink::new());
         let handle = CliRunHandle::new();
-        let res = run_cli_task(&opts, t.prompt, sink, &handle).await;
+        let res = run_task(&opts, t.prompt, sink, &handle).await;
 
         let mut ok = false;
         let (turns, tok_in, tok_out) = match &res {

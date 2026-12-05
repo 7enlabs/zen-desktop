@@ -236,7 +236,7 @@ impl CliRunHandle {
         self.stop_reason.lock().unwrap().clone()
     }
 
-    async fn notified(&self) {
+    pub(crate) async fn notified(&self) {
         self.notify.notified().await;
     }
 
@@ -515,15 +515,14 @@ fn spawn_backoff(attempt: usize) -> Option<Duration> {
     }
 }
 
-/// Run one attempt with the given model. Public entry is [`run_cli_task`],
-/// which retries on model/provider failure with the fallback models.
-async fn run_attempt(
+/// Checks shared by the subprocess and embedded run paths: inputs, free-only
+/// policy, telemetry guard, scope approval, convergence policy, input budget.
+/// Emits the telemetry-ready and scope-declared events on success.
+pub(crate) fn preflight(
     opts: &RunOptions,
     prompt: &str,
     sink: &Arc<dyn DesktopEventSink>,
-    handle: &Arc<CliRunHandle>,
-    binary: &Path,
-) -> anyhow::Result<CliRunOutcome> {
+) -> anyhow::Result<()> {
     if prompt.trim().is_empty() {
         anyhow::bail!("empty task");
     }
@@ -572,6 +571,19 @@ async fn run_attempt(
             );
         }
     }
+    Ok(())
+}
+
+/// Run one attempt with the given model. Public entry is [`run_cli_task`],
+/// which retries on model/provider failure with the fallback models.
+async fn run_attempt(
+    opts: &RunOptions,
+    prompt: &str,
+    sink: &Arc<dyn DesktopEventSink>,
+    handle: &Arc<CliRunHandle>,
+    binary: &Path,
+) -> anyhow::Result<CliRunOutcome> {
+    preflight(opts, prompt, sink)?;
 
     let started = Instant::now();
     let cli_session_id = uuid::Uuid::new_v4().to_string();
@@ -852,7 +864,7 @@ async fn run_attempt(
 /// Does this failed outcome look like a model/provider failure (wrong key,
 /// unknown model, rate limit, provider outage)? Only then is a fallback
 /// model tried; any other failure is returned as-is.
-fn is_model_provider_failure(outcome: &CliRunOutcome) -> bool {
+pub(crate) fn is_model_provider_failure(outcome: &CliRunOutcome) -> bool {
     if outcome.exit != CliExit::Error {
         return false;
     }

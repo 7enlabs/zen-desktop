@@ -23,6 +23,64 @@ use budget::TaskBudget;
 
 pub use cli_spawn::{run_cli_task, CliRunHandle, CliRunOutcome};
 
+/// Which engine runs a task.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RunPath {
+    /// Spawn the `zen` CLI as a subprocess (default).
+    Subprocess,
+    /// Run the zencore agent loop in-process (needs the `embedded` feature
+    /// and `ZEN_DESKTOP_EMBEDDED=1`).
+    Embedded,
+}
+
+/// Pure chooser: the embedded path needs both the Cargo feature and the env
+/// switch set to exactly `1`.
+pub fn select_run_path(feature_enabled: bool, env_value: Option<&str>) -> RunPath {
+    if feature_enabled && env_value == Some("1") {
+        RunPath::Embedded
+    } else {
+        RunPath::Subprocess
+    }
+}
+
+/// Path chosen for this process (feature + `ZEN_DESKTOP_EMBEDDED`).
+pub fn current_run_path() -> RunPath {
+    let env = std::env::var("ZEN_DESKTOP_EMBEDDED").ok();
+    select_run_path(cfg!(feature = "embedded"), env.as_deref())
+}
+
+/// Entry point for callers: same contract as [`run_cli_task`]. Without the
+/// flag it is exactly `run_cli_task`.
+pub async fn run_task(
+    opts: &RunOptions,
+    prompt: &str,
+    sink: Arc<dyn events::DesktopEventSink>,
+    handle: &Arc<CliRunHandle>,
+) -> anyhow::Result<CliRunOutcome> {
+    #[cfg(feature = "embedded")]
+    if current_run_path() == RunPath::Embedded {
+        return embed_run::run_embedded_task(opts, prompt, sink, handle).await;
+    }
+    run_cli_task(opts, prompt, sink, handle).await
+}
+
+#[cfg(test)]
+mod run_path_tests {
+    use super::*;
+    #[test]
+    fn default_is_subprocess() {
+        assert_eq!(select_run_path(false, None), RunPath::Subprocess);
+        assert_eq!(select_run_path(false, Some("1")), RunPath::Subprocess);
+        assert_eq!(select_run_path(true, None), RunPath::Subprocess);
+        assert_eq!(select_run_path(true, Some("0")), RunPath::Subprocess);
+        assert_eq!(select_run_path(true, Some("true")), RunPath::Subprocess);
+    }
+    #[test]
+    fn both_switches_pick_embedded() {
+        assert_eq!(select_run_path(true, Some("1")), RunPath::Embedded);
+    }
+}
+
 #[derive(Clone, Debug)]
 pub struct RunOptions {
     pub base_url: String,
@@ -90,3 +148,5 @@ impl RunOptions {
         }
     }
 }
+#[cfg(feature = "embedded")]
+pub mod embed_run;

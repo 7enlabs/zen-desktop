@@ -13,7 +13,7 @@ use tauri::Manager;
 use tauri::menu::{MenuBuilder, MenuItem, SubmenuBuilder};
 use zen_engine::{
     checkpoints::CheckpointManager,
-    cli_spawn::{run_cli_task, CliRunHandle},
+    cli_spawn::CliRunHandle,
     events::{parse_ndjson, DesktopEventSink},
     ipc_bridge::{BridgeSink, IpcEnvelope},
     scope::ScopeDecl,
@@ -105,7 +105,7 @@ async fn run_task(
 
     let app_handle = app.clone();
     tauri::async_runtime::spawn(async move {
-        let outcome = run_cli_task(&opts, &prompt, sink, &handle).await;
+        let outcome = zen_engine::run_task(&opts, &prompt, sink, &handle).await;
         if let Err(e) = &outcome {
             eprintln!("run_task {sid} failed: {e:#}");
         }
