@@ -15,11 +15,11 @@ sha2 = "0.10"
 tokio = { version = "1", features = ["full"] }
 uuid = { version = "1", features = ["v4"] }
 # Embedded path (step 2 embed-seam): optional, pinned to zencore main
-# 331d2c71 (step G bump: carries the step-4 abort handle, PR #693).
-zen-core = { git = "ssh://git@github.com/7enlabs/zencore.git", rev = "331d2c71100f5a0999497441845736f86474968d", optional = true }
-zen-agent = { git = "ssh://git@github.com/7enlabs/zencore.git", rev = "331d2c71100f5a0999497441845736f86474968d", optional = true }
+# d9d5c22 (bump 06/12: zencore main after merges #707/#715/#716/#717).
+zen-core = { git = "ssh://git@github.com/7enlabs/zencore.git", rev = "d9d5c22ed78aedb65ea19357792c87420fe98858", optional = true }
+zen-agent = { git = "ssh://git@github.com/7enlabs/zencore.git", rev = "d9d5c22ed78aedb65ea19357792c87420fe98858", optional = true }
 async-trait = { version = "0.1", optional = true }
-zen-tools = { git = "ssh://git@github.com/7enlabs/zencore.git", rev = "331d2c71100f5a0999497441845736f86474968d", optional = true }
+zen-tools = { git = "ssh://git@github.com/7enlabs/zencore.git", rev = "d9d5c22ed78aedb65ea19357792c87420fe98858", optional = true }
 
 [features]
 default = []
