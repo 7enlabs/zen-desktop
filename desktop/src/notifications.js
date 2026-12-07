@@ -120,10 +120,22 @@ export function routeEvent(envelope, opts = {}) {
   return false;
 }
 
+// Demo-only random int in [0, max). Uses a CSPRNG with rejection sampling
+// so CodeQL flags neither insecure randomness nor modulo bias.
+function demoRandomInt(max) {
+  const buf = new Uint32Array(1);
+  const limit = Math.floor(0x100000000 / max) * max;
+  let v;
+  do {
+    crypto.getRandomValues(buf);
+    v = buf[0];
+  } while (v >= limit);
+  return v % max;
+}
+
 export function demoNotifications() {
-  // Demo-only id (toast label, no security use). Use a CSPRNG so CodeQL
-  // js/insecure-randomness does not flag this; format stays "demo-NNN".
-  const sessionId = "demo-" + (crypto.getRandomValues(new Uint32Array(1))[0] % 1000);
+  // Demo-only id (toast label, no security use); format stays "demo-NNN".
+  const sessionId = "demo-" + demoRandomInt(1000);
   showToast("Zen - task finished", `Refactored auth.ts (12 files changed) (${sessionId})`, "info");
   setTimeout(() => {
     showToast(
