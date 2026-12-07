@@ -121,7 +121,9 @@ export function routeEvent(envelope, opts = {}) {
 }
 
 export function demoNotifications() {
-  const sessionId = "demo-" + Math.floor(Math.random() * 1000);
+  // Demo-only id (toast label, no security use). Use a CSPRNG so CodeQL
+  // js/insecure-randomness does not flag this; format stays "demo-NNN".
+  const sessionId = "demo-" + (crypto.getRandomValues(new Uint32Array(1))[0] % 1000);
   showToast("Zen - task finished", `Refactored auth.ts (12 files changed) (${sessionId})`, "info");
   setTimeout(() => {
     showToast(
