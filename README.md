@@ -1,12 +1,12 @@
 # Zen Desktop
 
 The AI coding agent that cannot bill you - structurally free-only. A Tauri 2 desktop app
-built on the [Zen CLI](https://gitlab.com/atzenn/zencode) agent core via git dependencies.
+built on the [Zen CLI](https://github.com/7enlabs/zencore) agent core via git dependencies.
 
 ## Architecture
 
 - **`engine/`** - crate `zen_engine`: thin assembly layer over CLI crates (`zen-agent`,
-  `zen-tools`, `zen-core` from `gitlab.com/atzenn/zencode` at a pinned rev). Owns the
+  `zen-tools`, `zen-core` from `github.com/7enlabs/zencore` at pinned rev `195fa19`). Owns the
   Trust stack, the versioned event schema (`DesktopEvent`), and `run_task()` / `zen-desktop run`.
 - **`desktop/`** - Tauri 2 app (Rust backend + web UI): session control room, model picker,
   onboarding, network log, scope/approval UI.
@@ -30,17 +30,23 @@ mode, R8 onboarding, R10 free-only router, R14 zero-telemetry.
 ## Build & test
 
 ```bash
-cd engine && cargo test          # engine tests (165+)
+cd engine && cargo test --locked                          # engine suite (285 test items at 09860af)
+cd engine && cargo test --locked --features embedded      # embedded path (optional zencore deps)
 cd engine && cargo clippy --all-targets -- -D warnings
 cd engine && cargo fmt --check
 ```
 
-CI (`.gitlab-ci.yml`): fmt, clippy `-D warnings`, `cargo test --locked`, `cargo deny`,
-release-key check - runs on push/MR.
+GitHub Actions (`.github/workflows/`):
+- `ci.yml` - `lint` and `test` for `rebuild`, `core` and `engine`: fmt, clippy `--locked
+  --all-targets -D warnings`, `cargo test --release --locked`, on Ubuntu, macOS and Windows.
+  The engine job also runs `--features embedded`.
+- `secrets.yml` - gitleaks secret scanning on push, PR and weekly schedule.
+- `release.yml` - builds Tauri installers (Linux/macOS/Windows) and updater artifacts on `v*` tags.
+- `pr-agent-pilot.yml` - PR Agent free-model review (Route A, same config as CLI:
+  `deepseek-v4.1-flash` with free fallbacks, auto-approval off) on PR opened, reopened,
+  and ready for review.
 
-GitHub CI (`.github/workflows/`): PR Agent free-model review (Route A, same config
-as CLI: `deepseek-v4.1-flash` with free fallbacks, auto-approval
-off) runs on PR opened, reopened, and ready for review only.
+`.gitlab-ci.yml` is a leftover from the GitLab mirror; GitHub Actions is the active CI.
 
 ## Roadmap
 
@@ -48,11 +54,16 @@ The authoritative roadmap is **Zen Desktop - Roadmap FINAL** (Notion, Zen Hub,
 written by Z App, 2026-10-18). Milestones: v0.3.0 "Foundation + Trust" → v0.4.0
 "Stream, Freedom & Hardening" → v0.5.0 "Control Room & Proof" → v1.0.0 "Stable & Open".
 
-Legacy files kept for reference: `PLAN.md` (old), `RESEARCH.md`, `RELEASE-GATE-v0.3.0.md`.
+Legacy files kept for reference: `PLAN.md` (old), `RESEARCH.md`. `RELEASE-GATE-v0.3.0.md` is
+the v0.3.0 gate report (run at commit 4249480; main has since advanced, exit criteria still
+pending - see the checklist at the end of that file).
+
+Known version state at main `09860af`: no `v0.3.0` tag yet; `engine` is `0.3.0-dev` and
+`desktop/src-tauri` is `0.1.0`.
 
 ## Rules
 
-- **Never use `main`.** All work on `dev/*` (developer) or `lead/*` (leader) branches, opened as MRs for Z App's review.
+- **Never push to `main`.** Work on a branch and open a pull request against `main`; one branch = one task = one PR (see `CONTRIBUTING.md`).
 - **Free-only.** Only `:free` / local models in development and testing. Never spend money.
 - **English** in repo (commits, docs, MRs); Vietnamese in reports/Notion.
 - Release gate: before tagging, run context7 → ocr → e2e → rea → bughunter; tag only when all clean.

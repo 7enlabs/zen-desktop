@@ -3,6 +3,15 @@ All notable changes follow [Keep a Changelog](https://keepachangelog.com/) and [
 
 ## [Unreleased]
 
+### Changed (2026-12-16, main 09860af; v0.3.0 not tagged yet, gate exit criteria pending)
+- engine: zencore pin bumped from `d9d5c22` to `195fa19` (#50) and `desktop/src-tauri/Cargo.lock` synced to it (#51); Cargo.lock repaired and tauri bumped to 2.13.1 (#49).
+- rename: ZenCode -> Zen (Zen Desktop, Zen CLI) across repo, packages and binary (#16, #18, #21); model providers hidden, model + base URL only (#24, #25); clean-room competitor brand names removed from prose and UI (#20).
+- engine: task run path moved to CLI subprocess `zen -p --output-format stream-json` (DV-3, #14); stream-json v1 parser + fixtures (#3); contract harness DV-4 (#7); stdio NDJSON bridge PoC (#17); embedded zencore path behind `embedded` feature (#29); fake zen scripts written atomically to avoid ETXTBSY (#15).
+- security: rustls-webpki / webpki-roots bumps (#8); closed 5 of 6 issue #43 alerts (zip, cookie, insecure randomness) (#45); gitleaks secret scanning workflow (#12, fixture allowlist #13). Remaining glib 0.18.5 alert tracked in #44.
+- desktop: design-audit fixes plus Vietnamese font bundling (#9); G3-G11 gaps closed (#10); native save for network log export scoped to `$DOWNLOAD` (G5, #11).
+- CI/docs: PR Agent free-model review (#1, #4, #23); release workflow builds real Tauri installers (#22); Dependabot for cargo (#31, #32); `docs/approvals.yml` approval policy as code in observe mode (#26); contribution policy community-facing MIT open source (#28); security policy and contributing guide added.
+- deps: Dependabot bumps for tokio, sha2, anyhow, uuid, minisign-verify, serde_json, serde, tauri-build, tauri plugins and cookie (#33-#42, #46-#48).
+
 ### Changed (2026-10-18, ZD Leader review batch 5; review: docs/reviews/2026-10-18-lead-branches.md)
 - build: ZenCode CLI crates bumped from rev `04b742e` to `250e8d4` (CLI security fixes) in `engine/` and `desktop/src-tauri/`.
 - engine/desktop: the Tauri app and the `zencode` binary declare the working directory as the R3 scope instead of setting `dangerous_allow_all`; `zencode` canonicalizes `--cwd` so relative paths stay in scope.
