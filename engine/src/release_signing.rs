@@ -612,7 +612,7 @@ mod tests {
     }
 
     #[test]
-    fn updater_uses_only_the_gitlab_endpoint() {
+    fn updater_uses_only_the_github_endpoint() {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
         let conf = fs::read_to_string(root.join("desktop/src-tauri/tauri.conf.json")).unwrap();
         let conf: serde_json::Value = serde_json::from_str(&conf).unwrap();
@@ -624,7 +624,7 @@ mod tests {
         assert!(endpoints[0]
             .as_str()
             .unwrap()
-            .starts_with("https://gitlab.com/7enlab/zen-desktop/"));
+            .starts_with("https://github.com/7enlabs/zen-desktop/"));
     }
 
     #[test]
