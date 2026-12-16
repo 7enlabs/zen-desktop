@@ -73,15 +73,25 @@ target in the matrix (Linux x86_64, macOS arm64, Windows x86_64):
 
 1. `cargo tauri build --target <target>` (with `createUpdaterArtifacts: true`
    in `tauri.conf.json`) signs the updater bundles and writes the `.sig` files.
-2. The `Collect installers` step copies the installers, `.sig` files and JSON
-   files into `dist/`, uploaded per target.
-3. The `publish` job downloads all artifacts, writes `SHA256SUMS` over the
-   installers, and runs `gh release create` with `dist/*`.
+2. The `Collect installers` step copies the installers, `.sig` files
+   (including `*.app.tar.gz` on macOS) and JSON files into `dist/`, uploaded
+   per target.
+3. The `publish` job downloads all artifacts, writes `latest.json` with
+   `tools/release-latest-json.py` (platforms: `linux-x86_64` <- `*.AppImage`,
+   `darwin-aarch64` <- `*.app.tar.gz`, `windows-x86_64` <- `*-setup.exe` or
+   `*.msi`; `signature` = content of the sibling `.sig`, `url` = GitHub
+   release asset), writes `SHA256SUMS` over the artifacts, signs it with
+   `cargo tauri signer sign` (same `TAURI_SIGNING_PRIVATE_KEY`) and stores the
+   decoded signature as `SHA256SUMS.minisig`, verifies it against
+   `docs/keys/zen-release.pub`, then runs `gh release create` with `dist/*`.
 
 The updater endpoint is the GitHub release asset
 `https://github.com/7enlabs/zen-desktop/releases/latest/download/latest.json`.
-The workflow does not generate `latest.json` yet; `.gitlab-ci.yml` and
-`tools/release-linux.sh` are leftovers from the GitLab CI days.
+`.gitlab-ci.yml` and `tools/release-linux.sh` are leftovers from the GitLab CI
+days. On macOS Tauri names the updater archive `<app>.app.tar.gz` without a
+version token, so `check_update_offer` (which requires the version as a
+`_`-separated token of the signed file name) currently rejects macOS manifests;
+the Linux and Windows updater file names carry the version.
 
 **Signed-version check.** The updater plugin always verifies the artifact
 signature, but the manifest `version` is unsigned. The app therefore installs a
@@ -152,3 +162,4 @@ If the secret key is ever suspected compromised:
 | `engine/src/release_signing.rs` | Rust verification logic + tests (test keypair only) |
 | `docs/keys/zen-release.pub` | Release public key (minisign) |
 | `desktop/src-tauri/tauri.conf.json` | Updater `pubkey` + `endpoints` |
+
