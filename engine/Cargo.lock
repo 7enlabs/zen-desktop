@@ -112,12 +112,6 @@ dependencies = [
 
 [[package]]
 name = "base64"
-version = "0.22.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "72b3254f16251a8381aa12e40e3c4d2f0199f8c6508fbecb9d91f575e0fbb8c6"
-
-[[package]]
-name = "base64"
 version = "0.23.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ac07cdecf99051d9a5238b80f35af32cdeba5b336e55d957b318b50137e18da5"
@@ -659,7 +653,7 @@ dependencies = [
  "objc2-app-kit",
  "objc2-foundation",
  "windows 0.61.3",
- "x11rb",
+ "x11rb 0.13.2",
  "xkbcommon",
  "xkeysym",
 ]
@@ -1106,7 +1100,7 @@ version = "0.1.21"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ddc03d96684f9226b8a787cdb71488417b53ab5ea8fdb1dac946cb9431cc8bff"
 dependencies = [
- "base64 0.23.1",
+ "base64",
  "bytes",
  "futures-channel",
  "futures-util",
@@ -1322,7 +1316,7 @@ dependencies = [
  "log",
  "simd_cesu8",
  "thiserror",
- "walkdir",
+ "walkdir 2.5.1",
  "windows-link 0.2.1",
 ]
 
@@ -2110,7 +2104,7 @@ version = "0.13.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "16a1cfa75cc186dd73d5818e510e042e40927bccc9c236b061cea97e1eb08029"
 dependencies = [
- "base64 0.23.1",
+ "base64",
  "bytes",
  "futures-core",
  "futures-util",
@@ -2937,6 +2931,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "walkdir"
+version = "3.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d99cfc326f8bdfc7d9b8db9c2f02873a493eb56853f75a568893b4a9eaa843c2"
+dependencies = [
+ "cc",
+ "libc",
+ "same-file",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
 name = "want"
 version = "0.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3502,7 +3508,18 @@ checksum = "9993aa5be5a26815fe2c3eacfc1fde061fc1a1f094bf1ad2a18bf9c495dd7414"
 dependencies = [
  "gethostname",
  "rustix 1.1.5",
- "x11rb-protocol",
+ "x11rb-protocol 0.13.2",
+]
+
+[[package]]
+name = "x11rb"
+version = "0.14.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5a8885a854a8bfdf87a301e53e41b17c5f8f33639903131338b997b1eb614f44"
+dependencies = [
+ "gethostname",
+ "rustix 1.1.5",
+ "x11rb-protocol 0.14.0",
 ]
 
 [[package]]
@@ -3510,6 +3527,12 @@ name = "x11rb-protocol"
 version = "0.13.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ea6fc2961e4ef194dcbfe56bb845534d0dc8098940c7e5c012a258bfec6701bd"
+
+[[package]]
+name = "x11rb-protocol"
+version = "0.14.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "acf4d1bc32aa46eec18caa634ec3cf4c05bfa151f12b93b510b15190f69a1ca8"
 
 [[package]]
 name = "xcap"
@@ -3665,7 +3688,7 @@ dependencies = [
 [[package]]
 name = "zen-agent"
 version = "0.1.0"
-source = "git+ssh://git@github.com/7enlabs/zencore.git?rev=d9d5c22ed78aedb65ea19357792c87420fe98858#d9d5c22ed78aedb65ea19357792c87420fe98858"
+source = "git+ssh://git@github.com/7enlabs/zencore.git?rev=195fa199df146ce57d5e4731e7cbe98c041a6eb2#195fa199df146ce57d5e4731e7cbe98c041a6eb2"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -3682,7 +3705,7 @@ dependencies = [
 [[package]]
 name = "zen-core"
 version = "0.1.0"
-source = "git+ssh://git@github.com/7enlabs/zencore.git?rev=d9d5c22ed78aedb65ea19357792c87420fe98858#d9d5c22ed78aedb65ea19357792c87420fe98858"
+source = "git+ssh://git@github.com/7enlabs/zencore.git?rev=195fa199df146ce57d5e4731e7cbe98c041a6eb2#195fa199df146ce57d5e4731e7cbe98c041a6eb2"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -3690,7 +3713,7 @@ dependencies = [
  "dirs",
  "ed25519-dalek",
  "fs2",
- "getrandom 0.3.4",
+ "getrandom 0.4.3",
  "globset",
  "landlock",
  "libc",
@@ -3699,17 +3722,17 @@ dependencies = [
  "serde_json",
  "sha2",
  "tokio",
- "walkdir",
+ "walkdir 3.1.1",
 ]
 
 [[package]]
 name = "zen-tools"
 version = "0.1.0"
-source = "git+ssh://git@github.com/7enlabs/zencore.git?rev=d9d5c22ed78aedb65ea19357792c87420fe98858#d9d5c22ed78aedb65ea19357792c87420fe98858"
+source = "git+ssh://git@github.com/7enlabs/zencore.git?rev=195fa199df146ce57d5e4731e7cbe98c041a6eb2#195fa199df146ce57d5e4731e7cbe98c041a6eb2"
 dependencies = [
  "anyhow",
  "async-trait",
- "base64 0.22.1",
+ "base64",
  "dirs",
  "enigo",
  "futures",
@@ -3722,8 +3745,8 @@ dependencies = [
  "tokio",
  "tokio-tungstenite",
  "tungstenite",
- "walkdir",
- "x11rb",
+ "walkdir 3.1.1",
+ "x11rb 0.14.0",
  "xcap",
  "zen-core",
 ]
