@@ -62,23 +62,26 @@ What the script does:
 The signed files (`*.minisig`, `SHA256SUMS`, `SHA256SUMS.minisig`,
 `latest.json`) are uploaded to the release page.
 
-## Updater releases in CI (0.3-4)
+## Updater releases in CI
 
-Updater artifacts are signed ONLY in GitLab CI. The key is stored as the
-masked, protected CI variables `TAURI_SIGNING_PRIVATE_KEY` and
-`TAURI_SIGNING_PRIVATE_KEY_PASSWORD`, so it is only exposed to pipelines for
-protected branches/tags. Pushing a protected tag `vX.Y.Z` (equal to the
-`version` in `tauri.conf.json`) runs `release-linux` (`tools/release-linux.sh`)
-and `release-publish` in `.gitlab-ci.yml`:
+Updater artifacts are signed in GitHub Actions (`.github/workflows/release.yml`).
+The key is stored as the repository secrets `TAURI_SIGNING_PRIVATE_KEY` and
+`TAURI_SIGNING_PRIVATE_KEY_PASSWORD`, exposed only to tag pipelines for the
+`vX.Y.Z` tag that equals the `version` in `tauri.conf.json`. The `build` job
+runs `cargo tauri build --target <target>` with those variables set for each
+target in the matrix (Linux x86_64, macOS arm64, Windows x86_64):
 
-1. `cargo tauri build --bundles appimage`.
-2. The AppImage is copied to `zen-desktop_<version>_<arch>.AppImage` and
-   signed with `cargo tauri signer sign`, so the signed trusted comment is
-   `timestamp:<unix>\tfile:zen-desktop_<version>_<arch>.AppImage`.
-3. `latest.json` (platform `linux-x86_64`) is written, both files go to the
-   generic package registry, and the GitLab release links `latest.json` as
-   `/latest.json`, which backs the only updater endpoint:
-   `https://gitlab.com/7enlab/zen-desktop/-/releases/permalink/latest/downloads/latest.json`.
+1. `cargo tauri build --target <target>` (with `createUpdaterArtifacts: true`
+   in `tauri.conf.json`) signs the updater bundles and writes the `.sig` files.
+2. The `Collect installers` step copies the installers, `.sig` files and JSON
+   files into `dist/`, uploaded per target.
+3. The `publish` job downloads all artifacts, writes `SHA256SUMS` over the
+   installers, and runs `gh release create` with `dist/*`.
+
+The updater endpoint is the GitHub release asset
+`https://github.com/7enlabs/zen-desktop/releases/latest/download/latest.json`.
+The workflow does not generate `latest.json` yet; `.gitlab-ci.yml` and
+`tools/release-linux.sh` are leftovers from the GitLab CI days.
 
 **Signed-version check.** The updater plugin always verifies the artifact
 signature, but the manifest `version` is unsigned. The app therefore installs a
@@ -86,8 +89,7 @@ signature, but the manifest `version` is unsigned. The app therefore installs a
 `zen_engine::release_signing::check_update_offer`: the offered version must
 be newer than the running one, must appear as a `_`-separated token of the
 signed file name, and the download URL must point at that same file. A replayed
-old signature or a relabeled manifest is refused before download. macOS and
-Windows CI release jobs are not set up yet.
+old signature or a relabeled manifest is refused before download.
 
 ## Verifying a download (user)
 
@@ -112,9 +114,8 @@ minisign -V -p docs/keys/zen-release.pub -m Zen-0.4.0.AppImage
 - `desktop/src-tauri/tauri.conf.json` → `plugins.updater`:
   - `pubkey`: base64 of the whole `docs/keys/zen-release.pub` file
     (Tauri format; a bare `RW...` line is NOT accepted).
-  - `endpoints`: release metadata URLs. **Must point at GitLab**
-    (`https://gitlab.com/7enlab/zen-desktop/-/releases/...`) while the
-    GitHub account is suspended; GitHub endpoints are kept as fallback only.
+  - `endpoints`: release metadata URLs. Points at the GitHub release asset
+    `https://github.com/7enlabs/zen-desktop/releases/latest/download/latest.json`.
   - `active: true`, `dialog: true` - the user always sees and confirms updates.
 - `desktop/src-tauri/src/main.rs` registers `tauri_plugin_updater`. The plugin
   verifies the Ed25519 signature of the downloaded bundle **before**

@@ -1,6 +1,6 @@
 # Engine API guide (`zen_engine`)
 
-> Verified against `origin/main` on GitLab. Field and function names are taken
+> Verified against `origin/main` on GitHub. Field and function names are taken
 > from the actual source.
 
 ## Overview
@@ -25,7 +25,7 @@ engine/
 ```
 
 Git dependencies (`engine/Cargo.toml`): `zen-core`, `zen-agent`, `zen-tools` from
-`https://gitlab.com/atzenn/zencode` at a pinned rev.
+`https://github.com/7enlabs/zencore` at a pinned rev (`195fa19`).
 
 ## Quick start
 
