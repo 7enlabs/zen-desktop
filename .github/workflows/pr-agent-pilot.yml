@@ -7,8 +7,9 @@
 # - bot senders skipped
 # - runtime image pinned by digest, never a rolling tag
 # - auto-approval is OFF in .pr_agent.toml
-# - single endpoint (model + base URL in .pr_agent.toml and the env below);
-#   fail-closed on exhaustion
+# - single endpoint (model + base URL in .pr_agent.toml and the env below),
+#   with fallback between free models on that endpoint; fail-closed on
+#   exhaustion
 name: PR Agent
 
 on:
@@ -37,8 +38,10 @@ jobs:
           # the endpoint + key as OPENAI__API_BASE / OPENAI__KEY only, so the
           # renamed MODEL_API_KEY secret is wired in as OPENAI__KEY. A
           # literal MODEL_API_KEY env var would be ignored by PR-Agent.
-          # NOTE: the MODEL_API_KEY secret does not exist on GitHub yet;
-          # the pilot run fails until Zen creates it.
+          # NOTE: the MODEL_API_KEY secret exists; when the key is invalid,
+          # expired or revoked the endpoint answers 401 and this step fails
+          # closed (check red) until the secret is rotated. The job itself
+          # stays fail-closed on purpose: no fallback to a paid model.
           OPENAI__API_BASE: https://api.experientiallabs.ai/api/v1
           OPENAI__KEY: ${{ secrets.MODEL_API_KEY }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
