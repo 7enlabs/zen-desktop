@@ -3,7 +3,8 @@
 # Functional settings are identical to CLI; only this header changed.
 # Safety gates decided for Route A:
 # - auto-approval OFF (never auto-approve a PR)
-# - single endpoint (model + base URL below); no provider fallback
+# - single endpoint (model + base URL below); fallback only across free
+#   models on that same endpoint
 # - fail-closed: if no free model answers, the run fails without spending
 # - output_run_details ON so the pilot comment shows which model actually ran
 # Endpoint + key are host-only settings, not repo config: the workflow sets
@@ -17,6 +18,9 @@
 model = "openai/deepseek-v4.1-flash"
 fallback_models = [
   "openai/deepseek-v4.1-flash-uncensored",
+  # Second free model on the same endpoint. Checked live 2026-12-17:
+  # POST /chat/completions with model gpt-6-luna:free returned 200 + content.
+  "openai/gpt-6-luna:free",
 ]
 # Conservative cap equal to PR Agent's own max_model_tokens default.
 # deepseek-v4.1-flash is not in PR-Agent's token-limit table, so this cap
