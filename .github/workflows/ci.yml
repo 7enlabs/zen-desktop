@@ -22,16 +22,6 @@ jobs:
     defaults: { run: { working-directory: '${{ matrix.crate }}' } }
     steps:
       - uses: actions/checkout@v5
-      - if: matrix.crate == 'engine'   # zencore private dep: read-only deploy key (secret ZENCORE_DEPLOY_KEY)
-        shell: bash
-        env:
-          ZENCORE_DEPLOY_KEY: ${{ secrets.ZENCORE_DEPLOY_KEY }}
-        run: |
-          mkdir -p ~/.ssh && chmod 700 ~/.ssh
-          printf '%s\n' "$ZENCORE_DEPLOY_KEY" > ~/.ssh/zencore_ci && chmod 600 ~/.ssh/zencore_ci
-          echo "GIT_SSH_COMMAND=ssh -i $HOME/.ssh/zencore_ci -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new" >> "$GITHUB_ENV"
-          echo "CARGO_NET_GIT_FETCH_WITH_CLI=true" >> "$GITHUB_ENV"
-          git config --global url."git@github.com:".insteadOf "https://github.com/"
       - if: matrix.crate == 'engine' && runner.os == 'Linux'   # embedded feature: wayland-sys/xkbcommon need system dev libs
         shell: bash
         working-directory: .
@@ -51,15 +41,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-      - shell: bash
-        env:
-          ZENCORE_DEPLOY_KEY: ${{ secrets.ZENCORE_DEPLOY_KEY }}
-        run: |
-          mkdir -p ~/.ssh && chmod 700 ~/.ssh
-          printf '%s\n' "$ZENCORE_DEPLOY_KEY" > ~/.ssh/zencore_ci && chmod 600 ~/.ssh/zencore_ci
-          echo "GIT_SSH_COMMAND=ssh -i $HOME/.ssh/zencore_ci -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new" >> "$GITHUB_ENV"
-          echo "CARGO_NET_GIT_FETCH_WITH_CLI=true" >> "$GITHUB_ENV"
-          git config --global url."git@github.com:".insteadOf "https://github.com/"
       - run: rustup toolchain install stable --profile minimal --no-self-update
       - run: cargo metadata --locked --format-version 1 --manifest-path desktop/src-tauri/Cargo.toml > /dev/null
   test:
@@ -73,16 +54,6 @@ jobs:
     defaults: { run: { working-directory: '${{ matrix.crate }}' } }
     steps:
       - uses: actions/checkout@v5
-      - if: matrix.crate == 'engine'   # zencore private dep: read-only deploy key (secret ZENCORE_DEPLOY_KEY)
-        shell: bash
-        env:
-          ZENCORE_DEPLOY_KEY: ${{ secrets.ZENCORE_DEPLOY_KEY }}
-        run: |
-          mkdir -p ~/.ssh && chmod 700 ~/.ssh
-          printf '%s\n' "$ZENCORE_DEPLOY_KEY" > ~/.ssh/zencore_ci && chmod 600 ~/.ssh/zencore_ci
-          echo "GIT_SSH_COMMAND=ssh -i $HOME/.ssh/zencore_ci -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new" >> "$GITHUB_ENV"
-          echo "CARGO_NET_GIT_FETCH_WITH_CLI=true" >> "$GITHUB_ENV"
-          git config --global url."git@github.com:".insteadOf "https://github.com/"
       - if: matrix.crate == 'engine' && runner.os == 'Linux'   # embedded feature: wayland-sys/xkbcommon need system dev libs
         shell: bash
         working-directory: .
