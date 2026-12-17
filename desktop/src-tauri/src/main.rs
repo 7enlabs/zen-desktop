@@ -32,10 +32,27 @@ fn ensure_free_model(model: &str) -> Result<(), String> {
     if m.is_empty() {
         return Err("model must not be empty".to_owned());
     }
-    if !m.ends_with(":free") {
-        return Err(format!("only :free models are allowed (got {m:?})"));
+    if !zen_engine::cost_firewall::is_free_model(m) {
+        return Err(format!("only free models are allowed (got {m:?})"));
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod model_guard_tests {
+    use super::ensure_free_model;
+
+    #[test]
+    fn accepts_engine_allowlisted_default_and_suffix_models() {
+        assert!(ensure_free_model("deepseek-v4.1-flash").is_ok());
+        assert!(ensure_free_model("deepseek-v4.1-flash:free").is_ok());
+    }
+
+    #[test]
+    fn rejects_empty_and_paid_models() {
+        assert!(ensure_free_model("  ").is_err());
+        assert!(ensure_free_model("gpt-5").is_err());
+    }
 }
 
 struct ForwardingSink {
