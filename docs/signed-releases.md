@@ -88,10 +88,12 @@ target in the matrix (Linux x86_64, macOS arm64, Windows x86_64):
 The updater endpoint is the GitHub release asset
 `https://github.com/7enlabs/zen-desktop/releases/latest/download/latest.json`.
 `.gitlab-ci.yml` and `tools/release-linux.sh` are leftovers from the GitLab CI
-days. On macOS Tauri names the updater archive `<app>.app.tar.gz` without a
-version token, so `check_update_offer` (which requires the version as a
-`_`-separated token of the signed file name) currently rejects macOS manifests;
-the Linux and Windows updater file names carry the version.
+days. Tauri names the macOS updater archive `<app>.app.tar.gz` with no version
+token, and `check_update_offer` requires the version as a `_`-separated token
+of the signed file name, so the publish job renames it to
+`<app>_<version>_aarch64.app.tar.gz` and re-signs it with
+`cargo tauri signer sign` (the trusted comment then carries the new name).
+Linux and Windows updater names already carry the version.
 
 **Signed-version check.** The updater plugin always verifies the artifact
 signature, but the manifest `version` is unsigned. The app therefore installs a
@@ -162,4 +164,3 @@ If the secret key is ever suspected compromised:
 | `engine/src/release_signing.rs` | Rust verification logic + tests (test keypair only) |
 | `docs/keys/zen-release.pub` | Release public key (minisign) |
 | `desktop/src-tauri/tauri.conf.json` | Updater `pubkey` + `endpoints` |
-

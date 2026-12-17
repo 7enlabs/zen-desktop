@@ -545,6 +545,24 @@ mod tests {
     }
 
     #[test]
+    fn macos_updater_archive_must_carry_the_version_token() {
+        // Tauri's raw macOS archive name has no version token, so the publish
+        // job renames it to <app>_<version>_aarch64.app.tar.gz and re-signs it.
+        let versioned = "Zen Desktop_0.1.0_aarch64.app.tar.gz";
+        let sig = tauri_signature(versioned);
+        let url = "https://github.com/7enlabs/zen-desktop/releases/download/v0.1.0/Zen%20Desktop_0.1.0_aarch64.app.tar.gz";
+        assert_eq!(check_update_offer("0.0.9", "0.1.0", url, &sig), Ok(()));
+
+        let bare = "Zen Desktop.app.tar.gz";
+        let sig = tauri_signature(bare);
+        let url = "https://github.com/7enlabs/zen-desktop/releases/download/v0.1.0/Zen%20Desktop.app.tar.gz";
+        assert!(matches!(
+            check_update_offer("0.0.9", "0.1.0", url, &sig),
+            Err(UpdateRejection::VersionNotSigned { .. })
+        ));
+    }
+
+    #[test]
     fn update_must_be_newer() {
         let sig = tauri_signature("ZenCode Desktop_0.3.1_amd64.AppImage");
         for current in ["0.3.1", "0.4.0", "v1.0.0"] {
