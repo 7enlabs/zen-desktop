@@ -54,6 +54,23 @@ jobs:
         with:
           path: dist
           merge-multiple: true
+      - name: Install Tauri CLI
+        run: cargo install tauri-cli --version "^2" --locked
+      - name: Name macOS updater archive with the version token
+        shell: bash
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          cd dist
+          for f in *.app.tar.gz; do
+            [ -f "$f" ] || continue
+            app="${f%.app.tar.gz}"
+            new="${app}_${GITHUB_REF_NAME#v}_aarch64.app.tar.gz"
+            mv "$f" "$new"
+            rm -f "$f.sig"
+            cargo tauri signer sign "$new"
+          done
       - name: Write latest.json
         shell: bash
         run: python3 tools/release-latest-json.py --dist dist --tag "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY"
@@ -63,8 +80,6 @@ jobs:
           cd dist
           find . -maxdepth 1 -type f ! -name 'SHA256SUMS*' ! -name '*.minisig' ! -name '*.sig' -printf '%f\0' | sort -z | xargs -0 sha256sum -- > SHA256SUMS
           cat SHA256SUMS
-      - name: Install Tauri CLI
-        run: cargo install tauri-cli --version "^2" --locked
       - name: Sign SHA256SUMS (minisign)
         shell: bash
         env:
@@ -81,4 +96,3 @@ jobs:
           ls -la dist/
           gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --generate-notes
         env: { GH_TOKEN: '${{ secrets.GITHUB_TOKEN }}' }
-
