@@ -3,7 +3,13 @@ All notable changes follow [Keep a Changelog](https://keepachangelog.com/) and [
 
 ## [Unreleased]
 
-### Changed (2026-12-16, main 09860af; v0.3.0 not tagged yet, gate exit criteria pending)
+### Changed (2026-12-18, main b6bbc90; v0.3.0 not tagged yet, gate exit criteria pending)
+- engine: version bumped `0.3.0-dev` -> `0.3.0` for the v0.3.0 tag; `core` 0.1.0, `rebuild` 0.2.0 and `desktop/src-tauri` 0.1.0 keep their own versions.
+- engine: zencore pin bumped to `40827a4` and both `Cargo.lock` files synced (#63); pin comment synced (#67).
+- desktop/engine: model guard and CLI `check_free` aligned with the engine free-model allowlist, so allowlisted models without the `:free` suffix are accepted (#62, #65).
+- CI: `cargo deny` job added (licenses, advisories, bans) (#64); PR Agent gained a second free fallback model (#58).
+- release: updater `latest.json` generation and minisign-signed `SHA256SUMS` (#56); macOS updater archive named with the version token (#57).
+- docs: v0.3.0 release gate status synced to current main (#66).
 - engine: zencore pin bumped from `d9d5c22` to `195fa19` (#50) and `desktop/src-tauri/Cargo.lock` synced to it (#51); Cargo.lock repaired and tauri bumped to 2.13.1 (#49).
 - rename: ZenCode -> Zen (Zen Desktop, Zen CLI) across repo, packages and binary (#16, #18, #21); model providers hidden, model + base URL only (#24, #25); clean-room competitor brand names removed from prose and UI (#20).
 - engine: task run path moved to CLI subprocess `zen -p --output-format stream-json` (DV-3, #14); stream-json v1 parser + fixtures (#3); contract harness DV-4 (#7); stdio NDJSON bridge PoC (#17); embedded zencore path behind `embedded` feature (#29); fake zen scripts written atomically to avoid ETXTBSY (#15).
