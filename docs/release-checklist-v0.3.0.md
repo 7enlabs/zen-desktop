@@ -2,7 +2,7 @@
 
 Tag v0.3.0 per PLAN.md when: **g5 eval ≥5/10 passes + CI green on 3 OS**.
 
-## 0. Current gate status (2026-12-18, main `9df99a7`)
+## 0. Current gate status (2026-12-18, main `db2e3bf`)
 
 Merged since the last checklist update:
 
@@ -17,8 +17,11 @@ Merged since the last checklist update:
   `run` / `eval` guard uses the same allowlist, so the default model
   `deepseek-v4.1-flash` is accepted.
 
-Still open before tagging: eval rerun on current main, version bump +
-CHANGELOG `[0.3.0]` entry, and the Tauri signing secret (section 4). The
+Also merged: #66 docs gate sync, #67 pin comment, #68 version bump to
+`0.3.0` with CHANGELOG entries (main `db2e3bf`).
+Still open before tagging: eval rerun on current main, CHANGELOG `[0.3.0]`
+heading with the tag date and eval results, CI green on the merge commit
+`db2e3bf`, and the Tauri signing secret (section 4). The
 Run PR Agent check can fail on the gateway key (`MODEL_API_KEY`) without any
 diff error; that is an infrastructure blocker, not a code blocker.
 
@@ -71,7 +74,10 @@ without the real keypair strands every install on manual downloads forever.
 
 - [ ] Zen runs `tauri signer generate -w` **once**, offline
 - [ ] Private key → GitHub Actions secret `TAURI_SIGNING_PRIVATE_KEY` (never in git)
-- [ ] Public key → `tauri.conf.json` (`plugins.updater.pubkey`); fingerprint recorded in `docs/` + Notion
+- [x] Public key in `tauri.conf.json` (`plugins.updater.pubkey`); minisign
+  key ID `A459EE7B787B86FF`, pubkey sha256
+  `74f0198d65925d560abc1049a7e5478d9ac6f03271b7a4d3bc1bf30cb3d8e71d`
+  (fingerprint in Notion still to record)
 
 ## 5. Post-release - v0.4.0 starts with
 
