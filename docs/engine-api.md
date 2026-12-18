@@ -169,7 +169,8 @@ zen-desktop run "Create hello.txt with: hi" [--model M] [--cwd DIR] [--max-turns
 zen-desktop eval [--model M] [--max-turns N]
 ```
 
-`run` executes against a `:free` model only (non-`:free` models are refused) and saves
+`run` executes against a free model only - a `:free` suffix or an id on the engine
+allowlist; anything else is refused - and saves
 the session NDJSON to `<cwd>/.zen/sessions/session-<ts>.jsonl`. `eval` runs 10
 small file tasks and prints a metrics table. Env overrides: `ZEN_BASE_URL`,
 `ZEN_API_KEY`, `ZEN_MODEL`.
