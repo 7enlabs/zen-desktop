@@ -1,6 +1,10 @@
 use std::fmt;
 
-pub const FREE_ALLOWLIST: &[&str] = &["deepseek-v4.1-flash", "deepseek-v4.1-flash-uncensored"];
+pub const FREE_ALLOWLIST: &[&str] = &[
+    "deepseek-v4.1-flash",
+    "deepseek-v4.1-flash-uncensored",
+    "bee-tok/bee-tok/deepseek-v4.1-flash-1214",
+];
 
 pub const FREE_SUFFIX: &str = ":free";
 
@@ -147,6 +151,12 @@ mod tests {
     #[test]
     fn allowlisted_models_pass() {
         assert!(validate_model("deepseek-v4.1-flash-uncensored").is_ok());
+        assert!(validate_model("bee-tok/bee-tok/deepseek-v4.1-flash-1214").is_ok());
+    }
+
+    #[test]
+    fn bee_tok_model_blocks_wrong_variant() {
+        assert!(validate_model("bee-tok/deepseek-v4.1-flash-1214").is_err());
     }
 
     #[test]
