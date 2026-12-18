@@ -203,6 +203,8 @@ async fn cmd_eval(mut args: std::iter::Skip<std::env::Args>) -> anyhow::Result<(
         }
     }
     check_free(&model)?;
+    // Fail fast with a clear message instead of ten silent FAIL rows.
+    zen_engine::cli_spawn::resolve_zen_binary()?;
 
     println!(
         "{:<16} {:>6} {:>6} {:>9} {:>9} {:>6}",
@@ -228,7 +230,10 @@ async fn cmd_eval(mut args: std::iter::Skip<std::env::Args>) -> anyhow::Result<(
             std::fs::write(&p, content)?;
         }
 
-        let opts = base_opts(&model, dir.clone(), max_turns);
+        let mut opts = base_opts(&model, dir.clone(), max_turns);
+        // Eval runs headless, so tool calls need the CLI's bypass mode;
+        // without it every Write/Edit is denied in non-interactive mode.
+        opts.dangerous_allow_all = true;
         let sink = Arc::new(RecordingSink::new());
         let handle = CliRunHandle::new();
         let res = run_task(&opts, t.prompt, sink, &handle).await;
@@ -248,7 +253,10 @@ async fn cmd_eval(mut args: std::iter::Skip<std::env::Args>) -> anyhow::Result<(
                 }
                 (r.num_turns, r.input_tokens, r.output_tokens)
             }
-            Err(_) => (0, 0, 0),
+            Err(err) => {
+                eprintln!("{}: {err:#}", t.name);
+                (0, 0, 0)
+            }
         };
         if ok {
             passed += 1;
