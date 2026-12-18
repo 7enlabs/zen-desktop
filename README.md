@@ -6,7 +6,7 @@ built on the [Zen CLI](https://github.com/7enlabs/zencore) agent core via git de
 ## Architecture
 
 - **`engine/`** - crate `zen_engine`: thin assembly layer over CLI crates (`zen-agent`,
-  `zen-tools`, `zen-core` from `github.com/7enlabs/zencore` at pinned rev `195fa19`). Owns the
+  `zen-tools`, `zen-core` from `github.com/7enlabs/zencore` at pinned rev `40827a4`). Owns the
   Trust stack, the versioned event schema (`DesktopEvent`), and `run_task()` / `zen-desktop run`.
 - **`desktop/`** - Tauri 2 app (Rust backend + web UI): session control room, model picker,
   onboarding, network log, scope/approval UI.
@@ -55,10 +55,10 @@ written by Z App, 2026-10-18). Milestones: v0.3.0 "Foundation + Trust" → v0.4.
 "Stream, Freedom & Hardening" → v0.5.0 "Control Room & Proof" → v1.0.0 "Stable & Open".
 
 Legacy files kept for reference: `PLAN.md` (old), `RESEARCH.md`. `RELEASE-GATE-v0.3.0.md` is
-the v0.3.0 gate report (run at commit 4249480; main has since advanced, exit criteria still
-pending - see the checklist at the end of that file).
+the v0.3.0 gate report (run at commit 4249480; main has since advanced to `9df99a7`,
+exit criteria still pending - see `docs/release-checklist-v0.3.0.md`).
 
-Known version state at main `09860af`: no `v0.3.0` tag yet; `engine` is `0.3.0-dev` and
+Known version state at main `9df99a7`: no `v0.3.0` tag yet; `engine` is `0.3.0-dev` and
 `desktop/src-tauri` is `0.1.0`.
 
 ## Rules

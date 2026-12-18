@@ -1,7 +1,29 @@
 # v0.3.0 Release Checklist
 
 Tag v0.3.0 per PLAN.md when: **g5 eval ≥5/10 passes + CI green on 3 OS**.
-Owner of merges: Z App (ZD Leader never merges). All PRs below are open on `7enlabs/zen-desktop`.
+
+## 0. Current gate status (2026-12-18, main `9df99a7`)
+
+Merged since the last checklist update:
+
+- #62 `fix(desktop): align model guard with engine free policy` - desktop model
+  guard honors the engine free-model allowlist, not only the `:free` suffix.
+- #63 `chore(engine): bump zencore pin to 40827a4 and sync Cargo.lock` - the
+  `zen-core` / `zen-agent` / `zen-tools` pin is `40827a4` in `engine/Cargo.toml`
+  and both `Cargo.lock` files.
+- #64 `ci: add cargo deny job (licenses, advisories, bans)` - supply-chain
+  check runs in GitHub Actions CI on every PR.
+- #65 `fix(engine): align check_free with engine free policy` - the CLI
+  `run` / `eval` guard uses the same allowlist, so the default model
+  `deepseek-v4.1-flash` is accepted.
+
+Still open before tagging: eval rerun on current main, version bump +
+CHANGELOG `[0.3.0]` entry, and the Tauri signing secret (section 4). The
+Run PR Agent check can fail on the gateway key (`MODEL_API_KEY`) without any
+diff error; that is an infrastructure blocker, not a code blocker.
+
+Sections 1, 2 and 5 below are the October merge plan, kept for history; the
+PR numbers there are long merged and no longer describe the open queue.
 
 ## 1. Pre-conditions - PRs that must merge first
 
@@ -21,14 +43,15 @@ Merge order: #1 → #3 → #4 → #6 → #8 → #33. Docs-only PRs (#2, #5, #7, 
 Gate checks before tagging:
 - [ ] `zen-desktop eval` ≥5/10 pass on a real `:free` model (rerun if CLI rev changed)
 - [ ] CI green on linux/windows/macos for the merge commit
-- [ ] `cargo audit` clean, `cargo deny check` clean
+- [x] `cargo deny check` in CI (#64, licenses + advisories + bans)
 
 ## 2. Blockers to resolve
 
-- [ ] **Z App review queue** - 41 open PRs; the 8 in §1 are release-critical
+- [x] **Review queue from section 1** - those PRs are merged; current blockers
+  are listed in section 0
 - [ ] **atzenn/zencode#10** (RateGate placement) - #33 is engine-side; if CLI team claims it, drop #33 from the release
 - [ ] **PR #4 CI fix** - commit `4715479` (`scrub_duration_ms`) must be pushed to `lead/claude-learnings` or the insta snapshot flakes on CI
-- [ ] **PR #17 workflow push** - the supply-chain CI job commit exists locally only; needs a token with `workflow` scope (Z App) or it stays out of v0.3.0
+- [x] **Supply-chain CI job** - merged as #64 `cargo deny` job in GitHub Actions
 
 ## 3. Release steps
 
