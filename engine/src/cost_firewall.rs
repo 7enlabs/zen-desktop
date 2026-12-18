@@ -4,6 +4,11 @@ pub const FREE_ALLOWLIST: &[&str] = &[
     "deepseek-v4.1-flash",
     "deepseek-v4.1-flash-uncensored",
     "bee-tok/bee-tok/deepseek-v4.1-flash-1214",
+    "kira/deepseek-v4.1-flash-free",
+    "kira/glm-5.3-flash-free",
+    "kira/qwen4-35b-a3b-free",
+    "kira/qwen3.8-flash-next-free",
+    "kira/mistral-5-nano-preview-free",
 ];
 
 pub const FREE_SUFFIX: &str = ":free";
@@ -157,6 +162,32 @@ mod tests {
     #[test]
     fn bee_tok_model_blocks_wrong_variant() {
         assert!(validate_model("bee-tok/deepseek-v4.1-flash-1214").is_err());
+    }
+
+    #[test]
+    fn kira_free_models_pass() {
+        for m in [
+            "kira/deepseek-v4.1-flash-free",
+            "kira/glm-5.3-flash-free",
+            "kira/qwen4-35b-a3b-free",
+            "kira/qwen3.8-flash-next-free",
+            "kira/mistral-5-nano-preview-free",
+        ] {
+            assert!(validate_model(m).is_ok(), "should pass: {m}");
+            assert!(is_free_model(m), "is_free_model: {m}");
+        }
+    }
+
+    #[test]
+    fn kira_non_free_models_are_blocked() {
+        for m in [
+            "kira/deepseek-v4.1-flash",
+            "kira/glm-5.3-flash",
+            "kira/unknown-model-free",
+            "kira/",
+        ] {
+            assert!(validate_model(m).is_err(), "should be blocked: {m}");
+        }
     }
 
     #[test]
