@@ -46,6 +46,17 @@ jobs:
         run: cargo clippy --locked --all-targets --target x86_64-pc-windows-msvc -- -D warnings
       - if: matrix.crate != 'engine'   # ring (rustls) cannot cross-build to msvc/apple from linux; engine is built natively on all 3 OS in the test job
         run: cargo clippy --locked --all-targets --target aarch64-apple-darwin -- -D warnings
+  deny:
+    name: "deny (cargo deny: licenses + advisories + bans)"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          manifest-path: engine/Cargo.toml
+          command: check
+          command-arguments: licenses advisories bans
+          ssh-key: ${{ secrets.ZENCORE_DEPLOY_KEY }}
   desktop-lock:
     name: desktop lock (cargo metadata --locked)
     runs-on: ubuntu-latest
