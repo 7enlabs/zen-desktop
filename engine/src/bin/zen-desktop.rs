@@ -39,8 +39,10 @@ fn base_opts(model: &str, cwd: PathBuf, max_turns: usize) -> RunOptions {
 }
 
 fn check_free(model: &str) -> anyhow::Result<()> {
-    if !model.ends_with(":free") {
-        anyhow::bail!("refusing non-free model '{model}': only `:free` models are allowed");
+    if !zen_engine::cost_firewall::is_free_model(model) {
+        anyhow::bail!(
+            "refusing non-free model '{model}': only `:free` models or ids on the engine allowlist are allowed"
+        );
     }
     Ok(())
 }
@@ -276,4 +278,26 @@ async fn cmd_eval(mut args: std::iter::Skip<std::env::Args>) -> anyhow::Result<(
         total_out
     );
     Ok(())
+}
+
+#[cfg(test)]
+mod check_free_tests {
+    use super::{check_free, DEFAULT_MODEL};
+
+    #[test]
+    fn accepts_allowlisted_model_without_suffix() {
+        assert!(check_free(DEFAULT_MODEL).is_ok());
+        assert!(check_free("deepseek-v4.1-flash-uncensored").is_ok());
+    }
+
+    #[test]
+    fn accepts_free_suffix_model() {
+        assert!(check_free("some-model:free").is_ok());
+    }
+
+    #[test]
+    fn rejects_paid_model() {
+        assert!(check_free("gpt-5").is_err());
+        assert!(check_free("").is_err());
+    }
 }
