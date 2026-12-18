@@ -51,12 +51,19 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-      - uses: EmbarkStudios/cargo-deny-action@v2
+      - shell: bash   # zencore private dep: read-only deploy key (secret ZENCORE_DEPLOY_KEY)
+        env:
+          ZENCORE_DEPLOY_KEY: ${{ secrets.ZENCORE_DEPLOY_KEY }}
+        run: |
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          printf '%s\n' "$ZENCORE_DEPLOY_KEY" > ~/.ssh/zencore_ci && chmod 600 ~/.ssh/zencore_ci
+          echo "GIT_SSH_COMMAND=ssh -i $HOME/.ssh/zencore_ci -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new" >> "$GITHUB_ENV"
+          echo "CARGO_NET_GIT_FETCH_WITH_CLI=true" >> "$GITHUB_ENV"
+          git config --global url."git@github.com:".insteadOf "https://github.com/"
+      - uses: taiki-e/install-action@v2
         with:
-          manifest-path: engine/Cargo.toml
-          command: check
-          command-arguments: licenses advisories bans
-          ssh-key: ${{ secrets.ZENCORE_DEPLOY_KEY }}
+          tool: cargo-deny
+      - run: cargo deny --manifest-path engine/Cargo.toml check licenses advisories bans
   desktop-lock:
     name: desktop lock (cargo metadata --locked)
     runs-on: ubuntu-latest
