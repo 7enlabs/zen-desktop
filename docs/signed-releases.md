@@ -37,6 +37,14 @@ untrusted comment: minisign public key A459EE7B787B86FF
 RWT/hnt4e+5ZpJXAoEvIN4/C6zd6KY21MSADXo6RXLx9eayno0OMrPfu
 ```
 
+Fingerprint (updater `plugins.updater.pubkey` in `desktop/src-tauri/tauri.conf.json`):
+
+- sha256 of the base64 pubkey string: `74f0198d65925d560abc1049a7e5478d9ac6f03271b7a4d3bc1bf30cb3d8e71d`
+- sha256 of the decoded pubkey bytes (= `docs/keys/zen-release.pub`): `a077e60ecb740ff9c618035c2b8b3b898980483c412191e9d42dddcdcf92ece0`
+
+The engine test `release_signing::tests::release_key_is_wired` fails the
+build if `tauri.conf.json` and `docs/keys/zen-release.pub` disagree.
+
 ## Signing a release (maintainer)
 
 Prerequisites: the release secret key (`zen-release.key`), `minisign`
