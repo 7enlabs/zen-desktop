@@ -30,11 +30,12 @@ desktop/
 
 | Command | Args | Returns |
 |---------|------|---------|
-| `run_task` | `prompt`, `model` (`:free` only), `base_url`, `cwd`, `on_event: Channel` | `session_id` (run continues in background) |
+| `run_task` | `prompt`, `model` (free per engine policy: `:free` suffix or allowlist), `base_url`, `cwd`, `on_event: Channel` | `session_id` (run continues in background) |
 | `list_sessions` | - | `Vec<SessionMeta>` (newest first) |
 | `get_log_since` | `session_id`, `since: u64` | `Vec<IpcEnvelope>` with `seq > since` |
 
-`run_task` refuses non-`:free` models and empty `base_url` with a clear
+`run_task` refuses models outside the engine free policy (neither a `:free`
+suffix nor on the allowlist) and empty `base_url` with a clear
 error - nothing is faked. Finished runs are persisted via `SessionStore`.
 
 ## Plugins

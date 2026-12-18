@@ -64,7 +64,7 @@ Known version state at main `09860af`: no `v0.3.0` tag yet; `engine` is `0.3.0-d
 ## Rules
 
 - **Never push to `main`.** Work on a branch and open a pull request against `main`; one branch = one task = one PR (see `CONTRIBUTING.md`).
-- **Free-only.** Only `:free` / local models in development and testing. Never spend money.
+- **Free-only.** Only `:free`, engine-allowlisted, or local models in development and testing. Never spend money.
 - **English** in repo (commits, docs, MRs); Vietnamese in reports/Notion.
 - Release gate: before tagging, run context7 → ocr → e2e → rea → bughunter; tag only when all clean.
 
