@@ -25,7 +25,7 @@ engine/
 ```
 
 Git dependencies (`engine/Cargo.toml`): `zen-core`, `zen-agent`, `zen-tools` from
-`https://github.com/7enlabs/zencore` at a pinned rev (`195fa19`).
+`https://github.com/7enlabs/zencore` at a pinned rev (`40827a4`).
 
 ## Quick start
 
