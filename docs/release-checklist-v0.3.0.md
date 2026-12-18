@@ -2,7 +2,7 @@
 
 Tag v0.3.0 per PLAN.md when: **g5 eval ≥5/10 passes + CI green on 3 OS**.
 
-## 0. Current gate status (2026-12-18, main `9df99a7`)
+## 0. Current gate status (2026-12-18, main `db2e3bf`)
 
 Merged since the last checklist update:
 
@@ -17,8 +17,15 @@ Merged since the last checklist update:
   `run` / `eval` guard uses the same allowlist, so the default model
   `deepseek-v4.1-flash` is accepted.
 
-Still open before tagging: eval rerun on current main, version bump +
-CHANGELOG `[0.3.0]` entry, and the Tauri signing secret (section 4). The
+Also merged: #66 docs gate sync, #67 pin comment, #68 version bump to
+`0.3.0` with CHANGELOG entries (main `db2e3bf`).
+CI on merge commit `db2e3bf` is green: check-runs 19/19 success (Analyze x4,
+deny, desktop lock, lint x3, secrets, test core/engine/rebuild each on
+macos/ubuntu/windows), 3 workflow runs on `db2e3bf` all success (ci
+`50251281675`, CodeQL `50251280662`, Secrets `50251281727`).
+Still open before tagging: eval rerun on current main, CHANGELOG `[0.3.0]`
+heading with the tag date and eval results, and the Tauri signing secret
+(section 4). The
 Run PR Agent check can fail on the gateway key (`MODEL_API_KEY`) without any
 diff error; that is an infrastructure blocker, not a code blocker.
 
@@ -42,7 +49,7 @@ Merge order: #1 → #3 → #4 → #6 → #8 → #33. Docs-only PRs (#2, #5, #7, 
 
 Gate checks before tagging:
 - [ ] `zen-desktop eval` ≥5/10 pass on a real `:free` model (rerun if CLI rev changed)
-- [ ] CI green on linux/windows/macos for the merge commit
+- [x] CI green on linux/windows/macos for the merge commit (db2e3bf: check-runs 19/19 success, ci run 50251281675)
 - [x] `cargo deny check` in CI (#64, licenses + advisories + bans)
 
 ## 2. Blockers to resolve
@@ -71,7 +78,12 @@ without the real keypair strands every install on manual downloads forever.
 
 - [ ] Zen runs `tauri signer generate -w` **once**, offline
 - [ ] Private key → GitHub Actions secret `TAURI_SIGNING_PRIVATE_KEY` (never in git)
-- [ ] Public key → `tauri.conf.json` (`plugins.updater.pubkey`); fingerprint recorded in `docs/` + Notion
+- [x] Public key in `tauri.conf.json` (`plugins.updater.pubkey`); minisign
+  key ID `A459EE7B787B86FF`, sha256 of the base64 pubkey string
+  `74f0198d65925d560abc1049a7e5478d9ac6f03271b7a4d3bc1bf30cb3d8e71d`,
+  sha256 of the decoded pubkey bytes
+  `a077e60ecb740ff9c618035c2b8b3b898980483c412191e9d42dddcdcf92ece0`
+  (fingerprint in Notion still to record)
 
 ## 5. Post-release - v0.4.0 starts with
 
