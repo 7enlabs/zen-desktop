@@ -1,6 +1,6 @@
 [package]
 name = "zen-desktop"
-version = "0.1.0"
+version = "0.3.0"
 description = "Zen Desktop - Tauri 2 shell (g6 scaffold, engine not yet wired)"
 authors = ["7enlab"]
 edition = "2021"
