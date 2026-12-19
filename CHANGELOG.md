@@ -13,7 +13,7 @@ All notable changes follow [Keep a Changelog](https://keepachangelog.com/) and [
 - engine: cost firewall allowlist adds bee-tok/bee-tok/deepseek-v4.1-flash-1214 (#72) and five KiraAI free models (#74).
 - engine: eval fails fast when the zen CLI binary is missing, bypasses permissions, and surfaces per-task errors (#75).
 - docs: record updater pubkey fingerprints in signed-releases (#73).
-- engine: version bumped `0.3.0-dev` -> `0.3.0` for the v0.3.0 tag; `core` 0.1.0, `rebuild` 0.2.0 and `desktop/src-tauri` 0.1.0 keep their own versions.
+- engine: version bumped `0.3.0-dev` -> `0.3.0` for the v0.3.0 tag; `desktop/src-tauri` bumped 0.1.0 -> 0.3.0 to match the v0.3.0 tag and updater bundle version; `core` 0.1.0 and `rebuild` 0.2.0 keep their own versions.
 - engine: zencore pin bumped to `40827a4` and both `Cargo.lock` files synced (#63); pin comment synced (#67).
 - desktop/engine: model guard and CLI `check_free` aligned with the engine free-model allowlist, so allowlisted models without the `:free` suffix are accepted (#62, #65).
 - CI: `cargo deny` job added (licenses, advisories, bans) (#64); PR Agent gained a second free fallback model (#58).

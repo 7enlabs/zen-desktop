@@ -59,7 +59,7 @@ the v0.3.0 gate report (run at commit 4249480; main has since advanced to `9df99
 exit criteria still pending - see `docs/release-checklist-v0.3.0.md`).
 
 Known version state at main `9df99a7`: no `v0.3.0` tag yet; `engine` is `0.3.0-dev` and
-`desktop/src-tauri` is `0.1.0`.
+`desktop/src-tauri` is `0.3.0`.
 
 ## Rules
 
