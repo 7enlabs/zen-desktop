@@ -2,7 +2,21 @@
 
 Tag v0.3.0 per PLAN.md when: **g5 eval ≥5/10 passes + CI green on 3 OS**.
 
-## 0. Current gate status (2026-12-18, main `db2e3bf`)
+## 0. Current gate status (2026-12-19, main `20ffd139`)
+
+Eval gate closed on 2026-12-19: Leader ran the release binary built from main
+`20ffd139d807d4aebeda7ae035f6f10330d66315` (SHA256
+`1d43f95ad5ebf539d991f8e57d9a09b6cff9139fc747bd44c52b900ee673f13f`) on
+7en-server with zen CLI pin `40827a4` and model
+`sand/deepseek/deepseek-v4.1-flash:free` via noibo: 10/10 tasks passed
+(threshold 5/10), 25 turns, 191165 input tokens, 2452 output tokens, 0 429
+errors. CHANGELOG has `## [0.3.0] - 2026-12-19` with the eval result. Merged
+since `db2e3bf`: #69 gate sync, #72 and #74 model allowlists, #73 updater
+pubkey fingerprints, #75 eval fail-fast.
+
+Only the Tauri signing secret (section 4) remains open before tagging.
+
+Previous status (2026-12-18, main `db2e3bf`):
 
 Merged since the last checklist update:
 
@@ -23,9 +37,9 @@ CI on merge commit `db2e3bf` is green: check-runs 19/19 success (Analyze x4,
 deny, desktop lock, lint x3, secrets, test core/engine/rebuild each on
 macos/ubuntu/windows), 3 workflow runs on `db2e3bf` all success (ci
 `50251281675`, CodeQL `50251280662`, Secrets `50251281727`).
-Still open before tagging: eval rerun on current main, CHANGELOG `[0.3.0]`
-heading with the tag date and eval results, and the Tauri signing secret
-(section 4). The
+Previously open before tagging: eval rerun on current main and CHANGELOG
+`[0.3.0]` heading with the tag date and eval results; both are closed by the
+2026-12-19 update above. Still open: the Tauri signing secret (section 4). The
 Run PR Agent check can fail on the gateway key (`MODEL_API_KEY`) without any
 diff error; that is an infrastructure blocker, not a code blocker.
 
@@ -48,7 +62,7 @@ PR numbers there are long merged and no longer describe the open queue.
 Merge order: #1 → #3 → #4 → #6 → #8 → #33. Docs-only PRs (#2, #5, #7, #10–#22, #24, #25, #27–#29, #38) may merge any time; code PRs #23, #26, #30–#32, #34–#37, #39–#41 are v0.4.0/v0.5.0 scope and must NOT block v0.3.0.
 
 Gate checks before tagging:
-- [ ] `zen-desktop eval` ≥5/10 pass on a real `:free` model (rerun if CLI rev changed)
+- [x] `zen-desktop eval` ≥5/10 pass on a real `:free` model: 10/10 on main 20ffd139 (2026-12-19, Leader run)
 - [x] CI green on linux/windows/macos for the merge commit (db2e3bf: check-runs 19/19 success, ci run 50251281675)
 - [x] `cargo deny check` in CI (#64, licenses + advisories + bans)
 
