@@ -29,3 +29,9 @@ fallback_models = [
 custom_model_max_tokens = 32000
 enable_auto_approval = false
 output_run_details = true
+# gpt-6-luna:free is a reasoning model on this gateway: it rejects any
+# temperature other than 1 while reasoning is active
+# (litellm.UnsupportedParamsError, PR #78 run 50456834614). litellm's
+# metadata reports temperature as supported, so list the ID explicitly and
+# let PR-Agent drop the parameter for this model only.
+no_temperature_models = ["gpt-6-luna:free"]
