@@ -3,7 +3,16 @@ All notable changes follow [Keep a Changelog](https://keepachangelog.com/) and [
 
 ## [Unreleased]
 
-### Changed (2026-12-18, main b6bbc90; v0.3.0 not tagged yet, gate exit criteria pending)
+## [0.3.0] - 2026-12-19
+
+### Verified (main 20ffd139)
+- engine: independent `zen-desktop eval` on the release binary built from main `20ffd139d807d4aebeda7ae035f6f10330d66315` passed 10/10 tasks (create-file, create-nested, read-then-edit, overwrite, two-files, fix-typo, append-line, bash-rename, read-report, mkdir-and-write): 25 turns, 191165 input tokens, 2452 output tokens, 0 429 errors, using `zen` CLI pin `40827a4` and model `sand/deepseek/deepseek-v4.1-flash:free` via noibo. Threshold is >=5/10. Binary SHA256 `1d43f95ad5ebf539d991f8e57d9a09b6cff9139fc747bd44c52b900ee673f13f`.
+- release: eval gate closed; the remaining pre-tag blocker is the Tauri signing secret (`TAURI_SIGNING_PRIVATE_KEY`), then tag `v0.3.0`.
+
+### Changed (2026-12-18, main 20ffd139; v0.3.0 not tagged yet, Tauri signing secret pending)
+- engine: cost firewall allowlist adds bee-tok/bee-tok/deepseek-v4.1-flash-1214 (#72) and five KiraAI free models (#74).
+- engine: eval fails fast when the zen CLI binary is missing, bypasses permissions, and surfaces per-task errors (#75).
+- docs: record updater pubkey fingerprints in signed-releases (#73).
 - engine: version bumped `0.3.0-dev` -> `0.3.0` for the v0.3.0 tag; `core` 0.1.0, `rebuild` 0.2.0 and `desktop/src-tauri` 0.1.0 keep their own versions.
 - engine: zencore pin bumped to `40827a4` and both `Cargo.lock` files synced (#63); pin comment synced (#67).
 - desktop/engine: model guard and CLI `check_free` aligned with the engine free-model allowlist, so allowlisted models without the `:free` suffix are accepted (#62, #65).
