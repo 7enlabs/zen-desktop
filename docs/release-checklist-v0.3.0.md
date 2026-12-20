@@ -2,7 +2,23 @@
 
 Tag v0.3.0 per PLAN.md when: **g5 eval ≥5/10 passes + CI green on 3 OS**.
 
-## 0. Current gate status (2026-12-19, main `20ffd139`)
+## 0. Current gate status (2026-12-21, main `7aba733`)
+
+Docs synced to main `7aba733a2ad07fcea33895089af146b693466bf4` on 2026-12-21:
+CHANGELOG, README and this checklist now record the same state. CI on
+`7aba733` is green (check-runs 23/23 success) and there is still no `v0.3.0`
+tag. Merged since the eval binary at `20ffd139`: #77 eval record, #78 desktop
+version 0.3.0, #80 PR Agent temperature fix, #82 README state, #83 tokio
+1.54.2, #85 minisign-verify 0.3.2, #84 rust-ini 0.21.3 bump, #86 removal of
+the unused `rust-ini` dependency and `tiny-keccak` lockfile prune. None of
+these change engine behaviour, so the 10/10 eval result below stays the gate
+evidence; no eval rerun was done for this docs sync.
+
+Only the Tauri signing secret pair (section 4) remains open before tagging:
+`TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` in
+GitHub Actions. Do not push the tag until both are configured.
+
+Previous status (2026-12-19, main `20ffd139`):
 
 Eval gate closed on 2026-12-19: Leader ran the release binary built from main
 `20ffd139d807d4aebeda7ae035f6f10330d66315` (SHA256
@@ -63,7 +79,7 @@ Merge order: #1 → #3 → #4 → #6 → #8 → #33. Docs-only PRs (#2, #5, #7, 
 
 Gate checks before tagging:
 - [x] `zen-desktop eval` ≥5/10 pass on a real `:free` model: 10/10 on main 20ffd139 (2026-12-19, Leader run)
-- [x] CI green on linux/windows/macos for the merge commit (db2e3bf: check-runs 19/19 success, ci run 50251281675)
+- [x] CI green on linux/windows/macos for the merge commit (db2e3bf: check-runs 19/19 success, ci run 50251281675; current main 7aba733: check-runs 23/23 success, 2026-12-21)
 - [x] `cargo deny check` in CI (#64, licenses + advisories + bans)
 
 ## 2. Blockers to resolve
@@ -92,6 +108,7 @@ without the real keypair strands every install on manual downloads forever.
 
 - [ ] Zen runs `tauri signer generate -w` **once**, offline
 - [ ] Private key → GitHub Actions secret `TAURI_SIGNING_PRIVATE_KEY` (never in git)
+- [ ] Key password → GitHub Actions secret `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` (never in git)
 - [x] Public key in `tauri.conf.json` (`plugins.updater.pubkey`); minisign
   key ID `A459EE7B787B86FF`, sha256 of the base64 pubkey string
   `74f0198d65925d560abc1049a7e5478d9ac6f03271b7a4d3bc1bf30cb3d8e71d`,

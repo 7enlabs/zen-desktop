@@ -9,6 +9,13 @@ All notable changes follow [Keep a Changelog](https://keepachangelog.com/) and [
 - engine: independent `zen-desktop eval` on the release binary built from main `20ffd139d807d4aebeda7ae035f6f10330d66315` passed 10/10 tasks (create-file, create-nested, read-then-edit, overwrite, two-files, fix-typo, append-line, bash-rename, read-report, mkdir-and-write): 25 turns, 191165 input tokens, 2452 output tokens, 0 429 errors, using `zen` CLI pin `40827a4` and model `sand/deepseek/deepseek-v4.1-flash:free` via noibo. Threshold is >=5/10. Binary SHA256 `1d43f95ad5ebf539d991f8e57d9a09b6cff9139fc747bd44c52b900ee673f13f`.
 - release: eval gate closed; the remaining pre-tag blocker is the Tauri signing secret (`TAURI_SIGNING_PRIVATE_KEY`), then tag `v0.3.0`.
 
+### Changed (2026-12-21, main 7aba733; v0.3.0 not tagged yet, Tauri signing secrets pending)
+- docs: CHANGELOG, README and the v0.3.0 release checklist synced to main `7aba733`; the eval record above stays on the binary built from `20ffd139`, because the changes since then are docs, CI config and dependency updates, not engine behaviour.
+- deps: tokio 1.54.1 -> 1.54.2 (#83) and minisign-verify 0.3.1 -> 0.3.2 (#85) in `engine`; unused `rust-ini` removed from `desktop/src-tauri` and `tiny-keccak` pruned from its lockfile (#86, after the short-lived rust-ini 0.21.3 bump in #84).
+- ci: PR Agent drops `temperature` for the `gpt-6-luna:free` reasoning fallback (#80).
+- docs: v0.3.0 eval 10/10 result and release gate recorded (#77); desktop version bumped to 0.3.0 to match the tag and updater (#78); README recorded the v0.3.0 state at `a9fd3e8` (#82).
+- release: CI on main `7aba733` is green (check-runs 23/23 success); no `v0.3.0` tag yet. The only pre-tag blocker left is the Tauri signing secret pair (`TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`) in GitHub Actions.
+
 ### Changed (2026-12-18, main 20ffd139; v0.3.0 not tagged yet, Tauri signing secret pending)
 - engine: cost firewall allowlist adds bee-tok/bee-tok/deepseek-v4.1-flash-1214 (#72) and five KiraAI free models (#74).
 - engine: eval fails fast when the zen CLI binary is missing, bypasses permissions, and surfaces per-task errors (#75).
