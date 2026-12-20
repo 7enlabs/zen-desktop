@@ -29,7 +29,7 @@ tauri-plugin-os = "2"
 tauri-plugin-clipboard-manager = "2"
 tauri-plugin-positioner = "2"
 
-rust-ini = "0.20"
+rust-ini = "0.21"
 
 zen_engine = { path = "../../engine" }
 
