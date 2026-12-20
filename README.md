@@ -55,14 +55,17 @@ written by Z App, 2026-10-18). Milestones: v0.3.0 "Foundation + Trust" → v0.4.
 "Stream, Freedom & Hardening" → v0.5.0 "Control Room & Proof" → v1.0.0 "Stable & Open".
 
 Legacy files kept for reference: `PLAN.md` (old), `RESEARCH.md`. `RELEASE-GATE-v0.3.0.md` is
-the v0.3.0 gate report (run at commit 4249480; main has since advanced to `a9fd3e8`).
-The one blocker left before tagging is the Tauri signing secret
-(`TAURI_SIGNING_PRIVATE_KEY`); the checklist in `docs/release-checklist-v0.3.0.md`
-holds the rest.
+the v0.3.0 gate report (run at commit 4249480; main has since advanced to `7aba733`).
+The one blocker left before tagging is the Tauri signing secret pair
+(`TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`); the
+checklist in `docs/release-checklist-v0.3.0.md` holds the rest.
 
-Known version state at main `a9fd3e8`: no `v0.3.0` tag yet; `engine` is `0.3.0`,
-`desktop/src-tauri` is `0.3.0`, and `Cargo.lock` agrees. The tag cannot be signed
-until the Tauri signing secret is configured.
+Known version state at main `7aba733`: no `v0.3.0` tag yet; `engine` is `0.3.0`,
+`desktop/src-tauri` is `0.3.0`, and both `Cargo.lock` files agree. CI on
+`7aba733` is green (check-runs 23/23 success). The v0.3.0 eval passed 10/10 on
+the release binary built from `20ffd139` (2026-12-19); changes since then are
+docs, CI config and dependency updates. The tag cannot be signed until the
+Tauri signing secrets are configured.
 
 ## Rules
 
