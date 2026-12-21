@@ -45,7 +45,7 @@ use crate::claims::{ClaimObserver, ClaimRegistry};
 use crate::convergence::ConvergenceMonitor;
 use crate::cost_firewall::FreeOnlyPolicy;
 use crate::events::{DesktopEvent, DesktopEventSink};
-use crate::scope::{emit_scope_declared, needs_approval, ScopeObserver};
+use crate::scope::{emit_scope_declared, needs_approval, ScopeDecl, ScopeObserver};
 use crate::stream_json::{
     interpret_exit_code, parse_stream_json, to_desktop_events, CliExit, CliLine,
 };
@@ -515,6 +515,23 @@ fn spawn_backoff(attempt: usize) -> Option<Duration> {
     }
 }
 
+/// Scope-approval gate: an ambiguous declaration (wildcard, path
+/// escape, absolute path outside the root, more than
+/// MAX_AUTO_FILES declared entries) is refused before the run
+/// starts, listing every reason. Extracted from `preflight` so the
+/// refusal path has a direct unit test.
+fn preflight_scope(decl: &ScopeDecl, root: &Path) -> anyhow::Result<()> {
+    let reasons = needs_approval(decl, root);
+    if !reasons.is_empty() {
+        let why: Vec<String> = reasons.iter().map(|r| r.message()).collect();
+        anyhow::bail!(
+            "scope declaration needs explicit approval before starting:\n- {}",
+            why.join("\n- ")
+        );
+    }
+    Ok(())
+}
+
 /// Checks shared by the subprocess and embedded run paths: inputs, free-only
 /// policy, telemetry guard, scope approval, convergence policy, input budget.
 /// Emits the telemetry-ready and scope-declared events on success.
@@ -549,14 +566,7 @@ pub(crate) fn preflight(
         anyhow::bail!("cwd is not a directory: {}", opts.cwd.display());
     }
     if let Some(decl) = &opts.scope {
-        let reasons = needs_approval(decl, &opts.cwd);
-        if !reasons.is_empty() {
-            let why: Vec<String> = reasons.iter().map(|r| r.message()).collect();
-            anyhow::bail!(
-                "scope declaration needs explicit approval before starting:\n- {}",
-                why.join("\n- ")
-            );
-        }
+        preflight_scope(decl, &opts.cwd)?;
         emit_scope_declared(sink, decl);
     }
     if let Some(policy) = &opts.convergence {
@@ -950,6 +960,30 @@ pub async fn run_cli_task_with_binary(
 mod tests {
     use super::*;
     use std::io::Write;
+
+    #[test]
+    fn preflight_scope_rejects_wildcard_declaration() {
+        let decl = ScopeDecl {
+            files: vec![PathBuf::from("src/*.rs")],
+            dirs: vec![],
+            description: "wildcard".to_string(),
+        };
+        let err = preflight_scope(&decl, Path::new(".")).unwrap_err();
+        assert!(
+            err.to_string().contains("needs explicit approval"),
+            "wildcard declaration must bail in preflight_scope, got: {err}"
+        );
+    }
+
+    #[test]
+    fn preflight_scope_accepts_specific_declaration() {
+        let decl = ScopeDecl {
+            files: vec![PathBuf::from("src/main.rs")],
+            dirs: vec![],
+            description: "one file".to_string(),
+        };
+        preflight_scope(&decl, Path::new(".")).unwrap();
+    }
 
     fn sample_opts() -> RunOptions {
         let mut opts = RunOptions::new(

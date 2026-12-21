@@ -22,17 +22,33 @@ X - not in declared scope").
 
 ## Ask-first
 
-`needs_approval(decl, root)` flags ambiguous declarations **before the
-agent starts**:
+The agent must declare the specific files and directories it will
+touch. Declaring the whole working directory is not a declaration:
+both apps used to build `ScopeDecl { files: [], dirs: [cwd] }`,
+which made every rule below unreachable on the product path and
+granted write access to the entire project. That default is being
+removed; a run with no specific declaration does not start
+mutating work.
+
+`needs_approval(decl, root)` flags ambiguous declarations **before
+the agent starts**:
 
 - wildcard patterns (`src/*.rs`)
 - path escapes (`../secret`)
 - absolute paths outside the project root
-- more than 20 files (`MAX_AUTO_FILES`)
+- more than 20 declared entries (`MAX_AUTO_FILES` counts declared
+  files plus declared dirs; it does not count files inside a
+  declared directory, so declaring one large directory still needs
+  a specific file list to stay under the spirit of this rule)
 
-In headless mode these are rejected with a clear error listing every
-reason. The Tauri UI shows the declaration as a checklist card
-(`desktop/src/scope.js`) with **Approve / Expand / Deny**.
+In headless mode these are rejected with a clear error listing
+every reason (`preflight_scope` in `engine/src/cli_spawn.rs` bails
+before the run starts). The checklist card in `desktop/src/scope.js`
+(Approve / Expand / Deny) is a demo surface today: the Tauri path
+does not route through it yet (unverified by build grep), so no
+approval UI exists on the product path until the card is wired to
+a real declaration. Until then, ambiguous declarations are
+refused, never silently approved.
 
 ## Expansion
 
