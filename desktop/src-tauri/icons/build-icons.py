@@ -40,7 +40,41 @@ def read_png(name):
     width, height = struct.unpack(">II", data[16:24])
     if width != height:
         sys.exit(f"{name} is {width}x{height}, not square")
+    check_png(data, name)
     return data, width
+
+
+def check_png(data, name):
+    """Reject a source PNG whose IDAT does not decode to exactly one filter byte plus RGBA rows.
+
+    A previous build shipped containers whose embedded PNG used 5 bytes per pixel while IHDR
+    advertised RGBA. That decodes fine at the wrong stride and fails in every real decoder, so the
+    check has to look at the decompressed stream, not at the file size.
+    """
+    import zlib
+
+    i, idat, ihdr = 8, b"", None
+    while i < len(data):
+        length = struct.unpack(">I", data[i : i + 4])[0]
+        kind = data[i + 4 : i + 8]
+        body = data[i + 8 : i + 8 + length]
+        if kind == b"IHDR":
+            ihdr = struct.unpack(">IIBBBBB", body)
+        elif kind == b"IDAT":
+            idat += body
+        elif kind == b"IEND":
+            break
+        i += 12 + length
+    width, height, depth, colour, _, _, interlace = ihdr
+    if depth != 8 or colour != 6 or interlace != 0:
+        sys.exit(f"{name} is not 8-bit RGBA non-interlaced: {ihdr}")
+    raw = zlib.decompress(idat)
+    stride = 1 + width * 4
+    if len(raw) != stride * height:
+        sys.exit(f"{name} IDAT is {len(raw)}B, wants {stride * height}B")
+    bad = [raw[row * stride] for row in range(height) if raw[row * stride] > 4]
+    if bad:
+        sys.exit(f"{name} has {len(bad)} rows with a filter byte outside 0..4: {bad[:4]}")
 
 
 def build_icns():
