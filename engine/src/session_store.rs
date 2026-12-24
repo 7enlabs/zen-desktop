@@ -562,7 +562,7 @@ mod tests {
         let b = SessionStore::new_session_id();
         assert_ne!(a, b);
         for id in [a, b] {
-            assert!(validate_session_id(&id).is_ok(), "bad id: {id}");
+            assert!(validate_session_id(&id).is_ok());
             let parts: Vec<&str> = id.split('-').collect();
             assert_eq!(parts.len(), 4);
             assert_eq!(parts[3].len(), 12);
