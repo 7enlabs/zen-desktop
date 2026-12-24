@@ -1606,7 +1606,7 @@ mod tests {
         assert!(kinds.contains(&ImportKind::Command));
         assert!(kinds.contains(&ImportKind::Rule));
 
-        assert_eq!(plan.secrets.len(), 1, "{:?}", plan.secrets);
+        assert_eq!(plan.secrets.len(), 1);
         assert!(plan.secrets[0].name.contains("apiKey"));
         assert!(plan.secrets[0].hint.contains("paste it into Zen Settings"));
 

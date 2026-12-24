@@ -168,7 +168,7 @@ async fn run_once(
         .env_remove("ZEN_SETTINGS")
         .spawn()?;
     let pid = child.id().unwrap_or(0);
-    println!("run {run}: spawned pid {pid} session {session_id}");
+    println!("run {run}: spawned pid {pid}");
 
     let mut stderr = child
         .stderr
