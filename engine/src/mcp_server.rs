@@ -18,7 +18,7 @@
 //! args.session_id or "mcp-default". An approval granted for session A never
 //! authorizes session B (gate semantics, same as Sen).
 
-use std::io::{BufRead, Read, Write};
+use std::io::{BufRead, Write};
 #[cfg(unix)]
 use std::os::unix::fs::{MetadataExt, PermissionsExt};
 use std::path::{Path, PathBuf};
@@ -226,10 +226,12 @@ fn ensure_key(dir: &Path) -> Result<Vec<u8>, String> {
     if path.exists() {
         return Err("approvals.key has unsafe permissions or is too short".to_string());
     }
-    let mut key = vec![0u8; 32];
-    std::fs::File::open("/dev/urandom")
-        .and_then(|mut f| f.read_exact(&mut key))
-        .map_err(|e| format!("cannot read random bytes: {e}"))?;
+    // Cross-platform random: two v4 UUIDs (uuid crate reads OS randomness),
+    // 244 bits of entropy. /dev/urandom only exists on Unix.
+    let mut key = Vec::with_capacity(32);
+    for _ in 0..2 {
+        key.extend_from_slice(uuid::Uuid::new_v4().as_bytes());
+    }
     let mut f = open_private(&path).map_err(|e| format!("cannot create approvals.key: {e}"))?;
     f.write_all(&key).map_err(|e| e.to_string())?;
     f.sync_all().map_err(|e| e.to_string())?;
