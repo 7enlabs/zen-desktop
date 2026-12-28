@@ -205,6 +205,7 @@ fn open_private(path: &Path) -> std::io::Result<std::fs::File> {
 
 fn read_key(dir: &Path) -> Option<Vec<u8>> {
     let path = dir.join("approvals.key");
+    #[cfg_attr(not(unix), allow(unused_variables))]
     let meta = std::fs::metadata(&path).ok()?;
     #[cfg(unix)]
     if meta.permissions().mode() & 0o077 != 0 || meta.uid() != unsafe { libc::geteuid() } {
@@ -620,6 +621,17 @@ pub fn wants_mcp_server(args: &[String]) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// 0700 on Unix; on Windows the directory owns its ACL already.
+    fn chmod_private(dir: &Path) {
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o700)).unwrap();
+        }
+        #[cfg(not(unix))]
+        let _ = dir;
+    }
     use crate::approval_gate::{ActivityLog, ApprovalStore, ToolPolicy};
 
     fn state_with(allow: &[&str]) -> McpState {
@@ -709,7 +721,7 @@ mod tests {
         let call_args = json!({"prompt":"hi","idempotency_key":"k1","session_id":"s1"});
         let dir = std::env::temp_dir().join(format!("zen-mcp-test-{}", uuid::Uuid::new_v4()));
         std::fs::create_dir(&dir).unwrap();
-        std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o700)).unwrap();
+        chmod_private(&dir);
         st.config_dir = Some(dir);
         st.approvals.grant_args(
             "zen_run_task",
