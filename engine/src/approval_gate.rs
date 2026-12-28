@@ -193,6 +193,13 @@ pub struct Approval {
     /// authorizes a call in another session, even with the same
     /// tool + idempotency key.
     pub session_id: String,
+    /// SHA-256 (hex) of the canonical JSON tool arguments the person
+    /// approved. A call whose arguments hash differs is denied: an
+    /// approval for prompt A never authorizes prompt B, another cwd
+    /// or another base_url. Empty means "unbound legacy grant", which
+    /// never matches a real call.
+    #[serde(default)]
+    pub args_hash: String,
 }
 
 /// Default lifetime of a grant: 15 minutes, the same window as
@@ -284,6 +291,46 @@ impl ApprovalStore {
         session_id: &str,
         expires_at_secs: u64,
     ) -> Approval {
+        self.grant_with_expiry_args(
+            tool_name,
+            idempotency_key,
+            granted_by,
+            session_id,
+            expires_at_secs,
+            "",
+        )
+    }
+
+    /// Grant bound to the exact call arguments (args_hash, sha256 hex
+    /// of the canonical JSON args). The gate only allows a call whose
+    /// args_hash equals this one.
+    pub fn grant_args(
+        &mut self,
+        tool_name: &str,
+        idempotency_key: &str,
+        granted_by: &str,
+        session_id: &str,
+        args_hash: &str,
+    ) -> Approval {
+        self.grant_with_expiry_args(
+            tool_name,
+            idempotency_key,
+            granted_by,
+            session_id,
+            epoch_seconds_now_u64().saturating_add(APPROVAL_TTL_SECS),
+            args_hash,
+        )
+    }
+
+    pub fn grant_with_expiry_args(
+        &mut self,
+        tool_name: &str,
+        idempotency_key: &str,
+        granted_by: &str,
+        session_id: &str,
+        expires_at_secs: u64,
+        args_hash: &str,
+    ) -> Approval {
         let approval = Approval {
             tool_name: tool_name.to_string(),
             idempotency_key: idempotency_key.to_string(),
@@ -291,6 +338,7 @@ impl ApprovalStore {
             granted_at: epoch_seconds_now(),
             expires_at_secs,
             session_id: session_id.to_string(),
+            args_hash: args_hash.to_string(),
         };
         self.grants.insert(
             (
@@ -563,6 +611,7 @@ pub fn evaluate_tool_call(
     tool: &str,
     idempotency_key: &str,
     session_id: &str,
+    args_hash: &str,
 ) -> GateEvaluation {
     let tier = classify_tool(tool);
     if tier == ApprovalTier::Never {
@@ -592,6 +641,16 @@ pub fn evaluate_tool_call(
                 };
             }
             Some(approval) => {
+                if approval.args_hash != args_hash {
+                    return GateEvaluation {
+                        tier,
+                        decision: GateDecision::Deny,
+                        reason: format!(
+                            "approval does not match call arguments for tool \"{}\"",
+                            tool
+                        ),
+                    };
+                }
                 return GateEvaluation {
                     tier,
                     decision: GateDecision::Allow,
@@ -622,22 +681,53 @@ pub fn gate_tool_call(
     approvals: &mut ApprovalStore,
     log: &mut ActivityLog,
     actor: &str,
-    tool: &str,
-    idempotency_key: &str,
-    session_id: &str,
+    call: &ToolCall<'_>,
 ) -> GateEvaluation {
-    let evaluation = evaluate_tool_call(policy, approvals, tool, idempotency_key, session_id);
+    let evaluation = evaluate_tool_call(
+        policy,
+        approvals,
+        call.tool,
+        call.idempotency_key,
+        call.session_id,
+        call.args_hash,
+    );
     log.record(
         actor,
-        tool,
+        call.tool,
         evaluation.tier,
         evaluation.decision,
         &evaluation.reason,
     );
     if evaluation.decision == GateDecision::Allow && evaluation.tier == ApprovalTier::AskFirst {
-        approvals.consume(tool, idempotency_key, session_id);
+        approvals.consume(call.tool, call.idempotency_key, call.session_id);
     }
     evaluation
+}
+
+/// One tool call as the gate sees it: tool name, idempotency key,
+/// session and the sha256 hex of its canonical arguments.
+#[derive(Debug, Clone, Copy)]
+pub struct ToolCall<'a> {
+    pub tool: &'a str,
+    pub idempotency_key: &'a str,
+    pub session_id: &'a str,
+    pub args_hash: &'a str,
+}
+
+impl<'a> ToolCall<'a> {
+    pub fn new(
+        tool: &'a str,
+        idempotency_key: &'a str,
+        session_id: &'a str,
+        args_hash: &'a str,
+    ) -> Self {
+        Self {
+            tool,
+            idempotency_key,
+            session_id,
+            args_hash,
+        }
+    }
 }
 
 #[cfg(test)]
@@ -722,7 +812,7 @@ mod tests {
         let policy = ToolPolicy::new();
         let mut approvals = ApprovalStore::new();
         for tool in ["read_file", "send_message", "trade_securities"] {
-            let eval = evaluate_tool_call(&policy, &mut approvals, tool, "k1", "s1");
+            let eval = evaluate_tool_call(&policy, &mut approvals, tool, "k1", "s1", "");
             assert_eq!(eval.decision, GateDecision::Deny, "{tool}");
         }
     }
@@ -731,7 +821,7 @@ mod tests {
     fn auto_tool_allowed_only_with_an_explicit_rule() {
         let mut approvals = ApprovalStore::new();
         let policy = policy_allowing(&["read_file"]);
-        let eval = evaluate_tool_call(&policy, &mut approvals, "read_file", "k1", "s1");
+        let eval = evaluate_tool_call(&policy, &mut approvals, "read_file", "k1", "s1", "");
         assert_eq!(eval.tier, ApprovalTier::Auto);
         assert_eq!(eval.decision, GateDecision::Allow);
         assert!(eval.reason.contains("auto-tier and explicitly allowed"));
@@ -741,14 +831,14 @@ mod tests {
     fn ask_first_blocked_without_approval_allowed_with_it() {
         let policy = policy_allowing(&["send_message"]);
         let mut approvals = ApprovalStore::new();
-        let eval = evaluate_tool_call(&policy, &mut approvals, "send_message", "k1", "s1");
+        let eval = evaluate_tool_call(&policy, &mut approvals, "send_message", "k1", "s1", "");
         assert_eq!(eval.decision, GateDecision::AskFirst);
         approvals.grant("send_message", "k1", "zen", "s1");
-        let eval = evaluate_tool_call(&policy, &mut approvals, "send_message", "k1", "s1");
+        let eval = evaluate_tool_call(&policy, &mut approvals, "send_message", "k1", "s1", "");
         assert_eq!(eval.decision, GateDecision::Allow);
         assert!(eval.reason.contains("approved by zen"));
         // A different key is a different call: still waiting.
-        let eval = evaluate_tool_call(&policy, &mut approvals, "send_message", "k2", "s1");
+        let eval = evaluate_tool_call(&policy, &mut approvals, "send_message", "k2", "s1", "");
         assert_eq!(eval.decision, GateDecision::AskFirst);
     }
 
@@ -757,7 +847,7 @@ mod tests {
         let policy = ToolPolicy::new();
         let mut approvals = ApprovalStore::new();
         approvals.grant("delete_file", "k1", "zen", "s1");
-        let eval = evaluate_tool_call(&policy, &mut approvals, "delete_file", "k1", "s1");
+        let eval = evaluate_tool_call(&policy, &mut approvals, "delete_file", "k1", "s1", "");
         assert_eq!(eval.decision, GateDecision::Deny);
         assert!(eval.reason.contains("default-deny"));
     }
@@ -769,7 +859,7 @@ mod tests {
         let mut approvals = ApprovalStore::new();
         for tool in ["trade_securities", "transfer_money", "access_other_account"] {
             approvals.grant(tool, "k1", "zen", "s1");
-            let eval = evaluate_tool_call(&policy, &mut approvals, tool, "k1", "s1");
+            let eval = evaluate_tool_call(&policy, &mut approvals, tool, "k1", "s1", "");
             assert_eq!(eval.tier, ApprovalTier::Never, "{tool}");
             assert_eq!(eval.decision, GateDecision::Deny, "{tool}");
             assert!(eval.reason.contains("no approval path"), "{tool}");
@@ -833,7 +923,7 @@ mod tests {
         approvals.grant_with_expiry("send_message", "k-exp", "boss", "s1", epoch_now() - 10);
         assert_eq!(approvals.find("send_message", "k-exp", "s1"), None);
         assert!(approvals.list().is_empty());
-        let eval = evaluate_tool_call(&policy, &mut approvals, "send_message", "k-exp", "s1");
+        let eval = evaluate_tool_call(&policy, &mut approvals, "send_message", "k-exp", "s1", "");
         assert_eq!(eval.decision, GateDecision::AskFirst);
     }
 
@@ -854,9 +944,9 @@ mod tests {
         assert!(!approvals.revoke("send_message", "k1", "s-B"));
         assert!(approvals.find("send_message", "k1", "s-A").is_some());
         // Gate level: session B waits, session A passes.
-        let eval_b = evaluate_tool_call(&policy, &mut approvals, "send_message", "k1", "s-B");
+        let eval_b = evaluate_tool_call(&policy, &mut approvals, "send_message", "k1", "s-B", "");
         assert_eq!(eval_b.decision, GateDecision::AskFirst);
-        let eval_a = evaluate_tool_call(&policy, &mut approvals, "send_message", "k1", "s-A");
+        let eval_a = evaluate_tool_call(&policy, &mut approvals, "send_message", "k1", "s-A", "");
         assert_eq!(eval_a.decision, GateDecision::Allow);
         // Session B still waits after A was allowed (evaluate spends
         // nothing); the grant is still A's until the gate spends it.
@@ -896,9 +986,7 @@ mod tests {
             &mut approvals,
             &mut log,
             "tester",
-            "send_message",
-            "k1",
-            "s1",
+            &ToolCall::new("send_message", "k1", "s1", ""),
         );
         assert_eq!(first.decision, GateDecision::Allow);
         assert_eq!(approvals.find("send_message", "k1", "s1"), None);
@@ -907,9 +995,7 @@ mod tests {
             &mut approvals,
             &mut log,
             "tester",
-            "send_message",
-            "k1",
-            "s1",
+            &ToolCall::new("send_message", "k1", "s1", ""),
         );
         assert_eq!(second.decision, GateDecision::AskFirst);
         assert_eq!(
@@ -928,7 +1014,7 @@ mod tests {
         let policy = policy_allowing(&["send_message"]);
         let mut approvals = ApprovalStore::new();
         approvals.grant("send_message", "k1", "zen", "s1");
-        let eval = evaluate_tool_call(&policy, &mut approvals, "send_message", "k1", "s1");
+        let eval = evaluate_tool_call(&policy, &mut approvals, "send_message", "k1", "s1", "");
         assert_eq!(eval.decision, GateDecision::Allow);
         assert!(approvals.find("send_message", "k1", "s1").is_some());
     }
@@ -944,9 +1030,7 @@ mod tests {
             &mut approvals,
             &mut log,
             "tester",
-            "read_file",
-            "k1",
-            "s1",
+            &ToolCall::new("read_file", "k1", "s1", ""),
         );
         assert_eq!(a.decision, GateDecision::Allow);
         let b = gate_tool_call(
@@ -954,9 +1038,7 @@ mod tests {
             &mut approvals,
             &mut log,
             "tester",
-            "send_message",
-            "k1",
-            "s1",
+            &ToolCall::new("send_message", "k1", "s1", ""),
         );
         assert_eq!(b.decision, GateDecision::AskFirst);
         let c = gate_tool_call(
@@ -964,9 +1046,7 @@ mod tests {
             &mut approvals,
             &mut log,
             "tester",
-            "trade_securities",
-            "k1",
-            "s1",
+            &ToolCall::new("trade_securities", "k1", "s1", ""),
         );
         assert_eq!(c.decision, GateDecision::Deny);
         assert_eq!(log.len(), 3);
