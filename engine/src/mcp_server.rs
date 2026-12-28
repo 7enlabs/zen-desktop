@@ -19,7 +19,8 @@
 //! authorizes session B (gate semantics, same as Sen).
 
 use std::io::{BufRead, Read, Write};
-use std::os::unix::fs::{MetadataExt, OpenOptionsExt, PermissionsExt};
+#[cfg(unix)]
+use std::os::unix::fs::{MetadataExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
@@ -175,20 +176,37 @@ fn secure_config_dir() -> Option<PathBuf> {
     if !meta.is_dir() {
         return None;
     }
-    let uid = meta.uid();
-    if uid != unsafe { libc::geteuid() } {
-        return None;
-    }
-    let mode = meta.permissions().mode() & 0o777;
-    if mode & 0o077 != 0 {
-        return None;
+    #[cfg(unix)]
+    {
+        let uid = meta.uid();
+        if uid != unsafe { libc::geteuid() } {
+            return None;
+        }
+        let mode = meta.permissions().mode() & 0o777;
+        if mode & 0o077 != 0 {
+            return None;
+        }
     }
     Some(dir)
+}
+
+/// Create a new file that is private to this user: mode 0600 on Unix,
+/// the platform default on Windows (the config dir check covers it).
+fn open_private(path: &Path) -> std::io::Result<std::fs::File> {
+    let mut opts = std::fs::OpenOptions::new();
+    opts.write(true).create_new(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        opts.mode(0o600);
+    }
+    opts.open(path)
 }
 
 fn read_key(dir: &Path) -> Option<Vec<u8>> {
     let path = dir.join("approvals.key");
     let meta = std::fs::metadata(&path).ok()?;
+    #[cfg(unix)]
     if meta.permissions().mode() & 0o077 != 0 || meta.uid() != unsafe { libc::geteuid() } {
         return None;
     }
@@ -211,12 +229,7 @@ fn ensure_key(dir: &Path) -> Result<Vec<u8>, String> {
     std::fs::File::open("/dev/urandom")
         .and_then(|mut f| f.read_exact(&mut key))
         .map_err(|e| format!("cannot read random bytes: {e}"))?;
-    let mut f = std::fs::OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .mode(0o600)
-        .open(&path)
-        .map_err(|e| format!("cannot create approvals.key: {e}"))?;
+    let mut f = open_private(&path).map_err(|e| format!("cannot create approvals.key: {e}"))?;
     f.write_all(&key).map_err(|e| e.to_string())?;
     f.sync_all().map_err(|e| e.to_string())?;
     Ok(key)
@@ -257,12 +270,7 @@ fn hmac_sha256_hex(key: &[u8], msg: &[u8]) -> String {
 
 fn write_atomic(path: &Path, data: &[u8]) -> Result<(), String> {
     let tmp = path.with_extension("json.tmp");
-    let mut f = std::fs::OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .mode(0o600)
-        .open(&tmp)
-        .map_err(|e| format!("cannot create {}: {e}", tmp.display()))?;
+    let mut f = open_private(&tmp).map_err(|e| format!("cannot create {}: {e}", tmp.display()))?;
     f.write_all(data).map_err(|e| e.to_string())?;
     f.sync_all().map_err(|e| e.to_string())?;
     drop(f);
