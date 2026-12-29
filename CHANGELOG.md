@@ -9,6 +9,12 @@ All notable changes follow [Keep a Changelog](https://keepachangelog.com/) and [
 - engine: independent `zen-desktop eval` on the release binary built from main `20ffd139d807d4aebeda7ae035f6f10330d66315` passed 10/10 tasks (create-file, create-nested, read-then-edit, overwrite, two-files, fix-typo, append-line, bash-rename, read-report, mkdir-and-write): 25 turns, 191165 input tokens, 2452 output tokens, 0 429 errors, using `zen` CLI pin `40827a4` and model `sand/deepseek/deepseek-v4.1-flash:free` via noibo. Threshold is >=5/10. Binary SHA256 `1d43f95ad5ebf539d991f8e57d9a09b6cff9139fc747bd44c52b900ee673f13f`.
 - release: eval gate closed; the remaining pre-tag blocker is the Tauri signing secret (`TAURI_SIGNING_PRIVATE_KEY`), then tag `v0.3.0`.
 
+### Changed (2026-12-24 to 2026-12-25, main de21b9f; v0.3.0 not tagged yet, Tauri signing secrets pending)
+- desktop: real app icons for issue #90 (#91, merge e2de37c). Rebuild, engine and core macOS jobs all succeeded on named runners in the rerun of main e2de37c (run 51562620125, attempt 2).
+- security: stop logging sensitive values in clear text (#94, merge de21b9f); CodeQL reported no new alerts on the PR and cleartext-logging alerts 2, 3 and 4 are fixed on main.
+- ci: issue #93 is closed in its original scope, the macOS rebuild job, with success evidence on main e2de37c and main de21b9f. Issue #95 separately tracks `test core (macos-latest)` on main de21b9f, cancelled with an empty runner and 0 steps (job 159499249473, run 51595437846).
+- release: main de21b9f is not fully green: 18 success, 1 cancelled test core macOS, 0 failure out of 19 checks. Core macOS at de21b9f has not executed. No `v0.3.0` tag yet; the Tauri signing secret pair in GitHub Actions remains the pre-tag blocker, and the private key must match the updater pubkey already in `tauri.conf.json` - do not generate a new keypair.
+
 ### Changed (2026-12-21, main 7aba733; v0.3.0 not tagged yet, Tauri signing secrets pending)
 - docs: CHANGELOG, README and the v0.3.0 release checklist synced to main `7aba733`; the eval record above stays on the binary built from `20ffd139`, because the changes since then are docs, CI config and dependency updates, not engine behaviour.
 - deps: tokio 1.54.1 -> 1.54.2 (#83) and minisign-verify 0.3.1 -> 0.3.2 (#85) in `engine`; unused `rust-ini` removed from `desktop/src-tauri` and `tiny-keccak` pruned from its lockfile (#86, after the short-lived rust-ini 0.21.3 bump in #84).
