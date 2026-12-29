@@ -2,7 +2,29 @@
 
 Tag v0.3.0 per PLAN.md when: **g5 eval ≥5/10 passes + CI green on 3 OS**.
 
-## 0. Current gate status (2026-12-21, main `7aba733`)
+## 0. Current gate status (2026-12-27, main `de21b9f`)
+
+Docs synced to main `de21b9f3fb3e1e49c9c28a117cfd67fa84b3fb0b`: CHANGELOG
+and this checklist now record PR #91 (real app icons, merge `e2de37c`),
+PR #94 (cleartext-logging fix, merge `de21b9f`, alerts 2, 3 and 4 fixed),
+issue #93 closed in its original macOS rebuild scope, and issue #95 tracking
+`test core (macos-latest)` cancelled on main `de21b9f` with an empty runner
+and 0 steps (job 159499249473, run 51595437846).
+
+Main `de21b9f` is not fully green: 18 success, 1 cancelled test core macOS,
+0 failure out of 19 checks. Core macOS at `de21b9f` has not executed, and
+release notes must not claim otherwise. Issue #95 closes only with an
+official annotation for the cancelled job plus one fully green main run
+after `de21b9f` with core macOS executed on a named runner with steps.
+
+There is still no `v0.3.0` tag. Only the Tauri signing secret pair
+(section 4) remains open before tagging: `TAURI_SIGNING_PRIVATE_KEY` and
+`TAURI_SIGNING_PRIVATE_KEY_PASSWORD` in GitHub Actions, matching the updater
+pubkey already in `tauri.conf.json`. Do not generate a new keypair and do
+not push the tag until both secrets are configured and a trial build and
+signing run has verified the assets, updater signature and `latest.json`.
+
+Previous status (2026-12-21, main `7aba733`):
 
 Docs synced to main `7aba733a2ad07fcea33895089af146b693466bf4` on 2026-12-21:
 CHANGELOG, README and this checklist now record the same state. CI on
