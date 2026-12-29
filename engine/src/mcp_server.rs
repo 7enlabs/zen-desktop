@@ -304,13 +304,28 @@ fn args_hash_of(args: &Value) -> String {
 
 /// base_url host allowlist (F3): only the gateway and its subdomains
 /// over https. Any other host is refused before the gate.
+///
+/// A URL parser treats a backslash as `/` in an https URL, so
+/// `https://evil.tld\.noibo.net/v1` really reaches host `evil.tld`
+/// while a naive suffix check reads the authority as
+/// `evil.tld\.noibo.net` and accepts it. The same trick slips past an
+/// `@` userinfo check (`https://evil.tld\@r.noibo.net`). So: no
+/// backslash, whitespace or control character anywhere in the URL; no
+/// `@` or percent-escape in the authority; and the host itself must be
+/// plain `[a-z0-9.-]`, equal to the gateway or ending in `.noibo.net`.
 fn base_url_allowed(base_url: &str) -> bool {
+    if base_url
+        .chars()
+        .any(|c| c == '\\' || c.is_control() || c.is_whitespace())
+    {
+        return false;
+    }
     let rest = match base_url.strip_prefix("https://") {
         Some(r) => r,
         None => return false,
     };
     let authority = rest.split(['/', '?', '#']).next().unwrap_or("");
-    if authority.is_empty() || authority.contains('@') {
+    if authority.is_empty() || authority.contains('@') || authority.contains('%') {
         return false;
     }
     let host_port = authority;
@@ -320,6 +335,13 @@ fn base_url_allowed(base_url: &str) -> bool {
         host_port.split(':').next().unwrap_or("")
     }
     .to_ascii_lowercase();
+    if host.is_empty()
+        || !host
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '-')
+    {
+        return false;
+    }
     host == "r.noibo.net" || host.ends_with(".noibo.net")
 }
 
@@ -807,15 +829,56 @@ mod tests {
 
     #[test]
     fn base_url_allowlist_only_noibo_https() {
+        let at = char::from(64u8);
         assert!(base_url_allowed("https://r.noibo.net"));
         assert!(base_url_allowed("https://r.noibo.net/v1"));
         assert!(base_url_allowed("https://api.noibo.net/v1"));
+        assert!(base_url_allowed("https://r.noibo.net:443/v1"));
         assert!(!base_url_allowed("http://r.noibo.net"));
         assert!(!base_url_allowed("https://attacker.tld"));
         assert!(!base_url_allowed("https://noibo.net.evil.tld"));
-        assert!(!base_url_allowed("https://user@r.noibo.net"));
-        assert!(!base_url_allowed("https://r.noibo.net@evil.tld"));
+        assert!(!base_url_allowed("https://evilnoibo.net"));
+        assert!(!base_url_allowed(&format!("https://user{at}r.noibo.net")));
+        assert!(!base_url_allowed(&format!("https://user{at}evil.tld")));
+        assert!(!base_url_allowed(&format!(
+            "https://r.noibo.net{at}evil.tld"
+        )));
         assert!(!base_url_allowed(""));
+    }
+
+    /// F3: a URL parser treats a backslash as `/` in an https URL, so
+    /// `https://evil.tld<bs>.noibo.net/v1` really reaches `evil.tld`
+    /// while a naive suffix check reads the whole `evil.tld<bs>.noibo.net`
+    /// as the host and accepts it. The same trick slips a userinfo `@`
+    /// past a naive check. Every line below must be refused.
+    #[test]
+    fn base_url_rejects_backslash_and_userinfo_tricks() {
+        let bs = char::from(92u8);
+        let at = char::from(64u8);
+        assert!(!base_url_allowed(&format!(
+            "https://evil.tld{bs}.noibo.net/v1"
+        )));
+        assert!(!base_url_allowed(&format!(
+            "https://evil.tld{bs}.noibo.net"
+        )));
+        assert!(!base_url_allowed(&format!(
+            "https:{bs}{bs}evil.tld.noibo.net"
+        )));
+        assert!(!base_url_allowed(&format!(
+            "https://evil.tld{bs}{at}r.noibo.net"
+        )));
+        assert!(!base_url_allowed(&format!(
+            "https://user{bs}{at}r.noibo.net"
+        )));
+        assert!(!base_url_allowed(&format!(
+            "https://r.noibo.net{bs}{at}evil.tld"
+        )));
+        assert!(!base_url_allowed(&format!(
+            "https://r.noibo.net:443{bs}{at}evil.tld"
+        )));
+        assert!(!base_url_allowed("https://evil%2f.noibo.net"));
+        assert!(!base_url_allowed("https://evil tld.noibo.net"));
+        assert!(!base_url_allowed(&format!("https://r.noibo.net{bs}")));
     }
 
     #[test]
