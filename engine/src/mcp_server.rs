@@ -154,18 +154,46 @@ struct SignedGrants {
     mac: String,
 }
 
-/// Fixed user config dir: `<home>/.config/zen-desktop`. ZEN_CONFIG_DIR
-/// and XDG_CONFIG_HOME are deliberately ignored: an env var must
-/// never choose where approvals are read from.
+/// Fixed user config dir: `<real home>/.config/zen-desktop`.
 fn config_dir_for(home: &str) -> PathBuf {
     PathBuf::from(home).join(".config").join("zen-desktop")
 }
 
+/// The home comes from the password database entry of the effective
+/// user, never from the environment (F1). HOME, ZEN_CONFIG_DIR and
+/// XDG_CONFIG_HOME are all writable by whoever spawns this process, and
+/// an env var must never choose where approvals are read from.
+#[cfg(unix)]
 fn config_dir() -> Option<PathBuf> {
-    std::env::var("HOME")
-        .ok()
-        .filter(|h| !h.trim().is_empty())
-        .map(|h| config_dir_for(&h))
+    use std::ffi::CStr;
+    let mut buf = vec![0u8; 4096];
+    let mut pwd: libc::passwd = unsafe { std::mem::zeroed() };
+    let mut result: *mut libc::passwd = std::ptr::null_mut();
+    let rc = unsafe {
+        libc::getpwuid_r(
+            libc::geteuid(),
+            &mut pwd,
+            buf.as_mut_ptr() as *mut libc::c_char,
+            buf.len(),
+            &mut result,
+        )
+    };
+    if rc != 0 || result.is_null() || pwd.pw_dir.is_null() {
+        return None;
+    }
+    let home = unsafe { CStr::from_ptr(pwd.pw_dir) }.to_str().ok()?;
+    if home.trim().is_empty() {
+        return None;
+    }
+    Some(config_dir_for(home))
+}
+
+/// ponytail: no known-folder lookup on Windows yet, so approvals stay
+/// fail-closed there instead of trusting USERPROFILE. Add
+/// SHGetKnownFolderPath when the desktop ships on Windows.
+#[cfg(not(unix))]
+fn config_dir() -> Option<PathBuf> {
+    None
 }
 
 /// Config dir only when it exists, is a directory, owned by this
@@ -808,11 +836,36 @@ mod tests {
     }
 
     #[test]
-    fn config_dir_ignores_env_override() {
-        // Fixed path from HOME; no ZEN_CONFIG_DIR / XDG_CONFIG_HOME input.
+    fn config_dir_path_is_fixed() {
         let d = config_dir_for("/home/alice");
         assert_eq!(d, PathBuf::from("/home/alice/.config/zen-desktop"));
-        assert!(!d.to_string_lossy().contains("ZEN_CONFIG_DIR"));
+    }
+
+    /// F1: a spawned MCP client can set HOME, ZEN_CONFIG_DIR and
+    /// XDG_CONFIG_HOME to anything. None of them may move the dir the
+    /// approvals are read from.
+    #[test]
+    fn config_dir_ignores_env_override() {
+        let before = config_dir();
+        let saved: Vec<(&str, Option<String>)> = ["HOME", "ZEN_CONFIG_DIR", "XDG_CONFIG_HOME"]
+            .iter()
+            .map(|k| (*k, std::env::var(k).ok()))
+            .collect();
+        for k in ["HOME", "ZEN_CONFIG_DIR", "XDG_CONFIG_HOME"] {
+            std::env::set_var(k, "/tmp/attacker-controlled");
+        }
+        let after = config_dir();
+        for (k, v) in saved {
+            match v {
+                Some(v) => std::env::set_var(k, v),
+                None => std::env::remove_var(k),
+            }
+        }
+        assert_eq!(before, after, "env vars must not move the config dir");
+        assert!(!after
+            .as_ref()
+            .map(|d| d.to_string_lossy().contains("attacker-controlled"))
+            .unwrap_or(false));
     }
 
     #[test]
