@@ -64,23 +64,6 @@ pub async fn run_task(
     run_cli_task(opts, prompt, sink, handle).await
 }
 
-#[cfg(test)]
-mod run_path_tests {
-    use super::*;
-    #[test]
-    fn default_is_subprocess() {
-        assert_eq!(select_run_path(false, None), RunPath::Subprocess);
-        assert_eq!(select_run_path(false, Some("1")), RunPath::Subprocess);
-        assert_eq!(select_run_path(true, None), RunPath::Subprocess);
-        assert_eq!(select_run_path(true, Some("0")), RunPath::Subprocess);
-        assert_eq!(select_run_path(true, Some("true")), RunPath::Subprocess);
-    }
-    #[test]
-    fn both_switches_pick_embedded() {
-        assert_eq!(select_run_path(true, Some("1")), RunPath::Embedded);
-    }
-}
-
 #[derive(Clone, Debug)]
 pub struct RunOptions {
     pub base_url: String,
@@ -150,3 +133,20 @@ impl RunOptions {
 }
 #[cfg(feature = "embedded")]
 pub mod embed_run;
+
+#[cfg(test)]
+mod run_path_tests {
+    use super::*;
+    #[test]
+    fn default_is_subprocess() {
+        assert_eq!(select_run_path(false, None), RunPath::Subprocess);
+        assert_eq!(select_run_path(false, Some("1")), RunPath::Subprocess);
+        assert_eq!(select_run_path(true, None), RunPath::Subprocess);
+        assert_eq!(select_run_path(true, Some("0")), RunPath::Subprocess);
+        assert_eq!(select_run_path(true, Some("true")), RunPath::Subprocess);
+    }
+    #[test]
+    fn both_switches_pick_embedded() {
+        assert_eq!(select_run_path(true, Some("1")), RunPath::Embedded);
+    }
+}
