@@ -338,6 +338,15 @@ fn build_app_menu(app: &tauri::AppHandle) -> tauri::Result<tauri::menu::Menu<tau
 }
 
 fn main() {
+    // Headless MCP server mode: `zen-desktop --mcp-server` speaks MCP over
+    // stdio and never starts the GUI or Tauri.
+    if zen_engine::mcp_server::wants_mcp_server(&std::env::args().collect::<Vec<_>>()) {
+        if let Err(e) = zen_engine::mcp_server::serve_stdio() {
+            eprintln!("mcp server error: {e}");
+            std::process::exit(1);
+        }
+        return;
+    }
     tauri::Builder::default()
 
         .plugin(

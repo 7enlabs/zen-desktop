@@ -1,3 +1,4 @@
+pub mod approval_gate;
 pub mod budget;
 pub mod checkpoints;
 pub mod claims;
@@ -7,6 +8,7 @@ pub mod convergence;
 pub mod cost_firewall;
 pub mod events;
 pub mod ipc_bridge;
+pub mod mcp_server;
 pub mod release_signing;
 pub mod scope;
 pub mod session_store;
